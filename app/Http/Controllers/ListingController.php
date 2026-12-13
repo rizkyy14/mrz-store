@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Models\Listing;
+use App\Services\SupabaseStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -41,7 +42,7 @@ class ListingController extends Controller
         return view('listings.create', compact('games'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, SupabaseStorageService $storage)
     {
         $validated = $request->validate([
             'game_id' => ['required', 'exists:games,id'],
@@ -55,7 +56,9 @@ class ListingController extends Controller
         $paths = [];
         if ($request->hasFile('screenshots')) {
             foreach ($request->file('screenshots') as $file) {
-                $paths[] = $file->store('listings/screenshots', 'public');
+                if ($file && $file->isValid()) {
+                    $paths[] = $storage->uploadProof($file, 'listings/screenshots');
+                }
             }
         }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AccountListing;
 use App\Models\Game;
+use App\Services\SupabaseStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ class MarketplaceController extends Controller
         return view('listings.create', compact('games'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, SupabaseStorageService $storage)
     {
         $data = $request->validate([
             'game_id' => ['required', 'exists:games,id'],
@@ -54,8 +55,7 @@ class MarketplaceController extends Controller
         if ($request->hasFile('screenshots')) {
             foreach ($request->file('screenshots') as $file) {
                 if ($file && $file->isValid()) {
-                    $path = $file->store('listings', 'public');
-                    $screenshots[] = '/storage/' . ltrim($path, '/');
+                    $screenshots[] = $storage->uploadProof($file, 'listings');
                 }
             }
         }
