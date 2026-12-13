@@ -23,6 +23,7 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
+
             return Auth::user()->isAdmin()
                 ? redirect()->route('admin.dashboard')
                 : redirect()->intended(route('home'));
@@ -51,12 +52,25 @@ class AuthController extends Controller
             $request->merge(['username' => $candidate]);
         }
 
+        if ($request->filled('phone')) {
+            $cleanPhone = preg_replace('/[^0-9+]/', '', (string) $request->input('phone'));
+            $request->merge(['phone' => $cleanPhone]);
+        }
+
+        $passwordRules = ['required', 'min:6'];
+        if ($request->has('password_confirmation')) {
+            $passwordRules[] = 'confirmed';
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:20'],
-            'password' => ['required', 'min:6', 'confirmed'],
+            'phone' => ['required', 'string', 'min:8', 'max:20'],
+            'password' => $passwordRules,
+        ], [
+            'phone.required' => 'Nomor WhatsApp / HP wajib diisi agar admin dapat menghubungi Anda.',
+            'phone.min' => 'Nomor WhatsApp / HP minimal 8 digit.',
         ]);
 
         $user = User::create([

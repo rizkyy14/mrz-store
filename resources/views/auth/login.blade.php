@@ -77,6 +77,12 @@
               <input type="hidden" name="_auth_tab" value="register">
               <input type="text" name="name" value="{{ $mode === 'register' ? old('name') : '' }}" required placeholder="Nama Lengkap" class="w-full px-3.5 py-2.5 rounded-md mrz-input text-sm">
               <input type="email" name="email" value="{{ $mode === 'register' ? old('email') : '' }}" required placeholder="Email" class="w-full px-3.5 py-2.5 rounded-md mrz-input text-sm">
+              <div class="space-y-1">
+  <label for="register_phone" class="block text-xs font-semibold">No. WhatsApp / HP</label>
+  <input id="register_phone" type="tel" name="phone" value="{{ old('phone') }}" required
+         placeholder="0812xxxxxxxx"
+         class="w-full px-3 py-2 rounded-md mrz-input text-xs">
+</div>
               <input type="password" name="password" required placeholder="Password" class="w-full px-3.5 py-2.5 rounded-md mrz-input text-sm">
               <input type="password" name="password_confirmation" required placeholder="Ulangi Password" class="w-full px-3.5 py-2.5 rounded-md mrz-input text-sm">
               <button type="submit" class="w-full py-2.5 rounded-md mrz-btn-mint text-sm font-semibold">Daftar Sekarang</button>
