@@ -38,6 +38,19 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
+        if (! $request->filled('username')) {
+            $seed = (string) ($request->input('name') ?: strstr((string) $request->input('email'), '@', true) ?: 'user');
+            $base = strtolower((string) preg_replace('/[^a-zA-Z0-9_-]/', '', str_replace(' ', '', $seed)));
+            $base = substr($base !== '' ? $base : 'user', 0, 40);
+
+            $candidate = $base . random_int(100, 9999);
+            while (User::where('username', $candidate)->exists()) {
+                $candidate = $base . random_int(1000, 99999);
+            }
+
+            $request->merge(['username' => $candidate]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
