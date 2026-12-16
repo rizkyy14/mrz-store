@@ -14,6 +14,7 @@ class TopupOrder extends Model
         'target_server',
         'customer_whatsapp',
         'payment_method',
+        'payment_proof_url',
         'total_paid',
         'profit',
         'status',

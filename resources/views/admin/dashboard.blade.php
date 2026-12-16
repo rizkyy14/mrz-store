@@ -93,7 +93,7 @@
         'id' => $ord->trx_code ?? ('TOP-' . $ord->id),
         'type' => 'topup',
         'typeLabel' => 'Top-Up UID',
-        'detail' => ($ord->game->name ?? 'Game') . ' · ' . ($ord->product->name ?? 'Paket Nominal') . (isset($ord->target_user_id) ? ' (UID ' . $ord->target_user_id . ')' : ''),
+        'detail' => ($ord->product->game->name ?? 'Game') . ' · ' . ($ord->product->name ?? 'Paket Nominal') . (isset($ord->target_user_id) ? ' (UID ' . $ord->target_user_id . ')' : ''),
         'amount' => (float) ($ord->total_paid ?? 0),
         'status' => $statusRaw === 'awaiting_verification' ? 'BUKTI TERKIRIM' : strtoupper(str_replace('_', ' ', $statusRaw)),
         'done' => $statusRaw === 'success',
@@ -584,6 +584,35 @@
     </div>
   </div>
 
+  <!-- Modal Pratinjau Bukti Pembayaran -->
+  <div id="proofPreviewModal" hidden class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="mrz-card rounded-xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b mrz-border pb-3">
+        <div>
+          <span id="proofModalType" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style="background: var(--primary-soft); color: var(--primary-text);">Transaksi</span>
+          <h3 id="proofModalTitle" class="font-headline text-base font-bold mt-1">Bukti Pembayaran</h3>
+          <p id="proofModalAmount" class="font-mono-code text-xs mt-0.5" style="color: var(--mint);"></p>
+        </div>
+        <button type="button" onclick="closeProofModal()" class="w-8 h-8 rounded-md mrz-soft flex items-center justify-center cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+
+      <div class="rounded-lg mrz-soft p-2 border mrz-border flex items-center justify-center max-h-[65vh] overflow-auto">
+        <img id="proofModalImg" src="" alt="Bukti Pembayaran" class="max-h-[60vh] w-auto rounded-md object-contain">
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <a id="proofModalOpenTab" href="#" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-md mrz-soft text-xs font-semibold">
+          Buka Ukuran Penuh ↗
+        </a>
+        <button type="button" onclick="closeProofModal()" class="px-4 py-2 rounded-md mrz-btn-primary text-xs font-semibold cursor-pointer">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const TITLES = {
@@ -729,6 +758,26 @@
       let qText = '';
       const rp = (n) => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
 
+      window.openProofModal = function (trxId, typeLabel, amountText, url) {
+        const modal = document.getElementById('proofPreviewModal');
+        if (!modal) return;
+        document.getElementById('proofModalType').textContent = typeLabel;
+        document.getElementById('proofModalTitle').textContent = 'Bukti Transfer · ' + trxId;
+        document.getElementById('proofModalAmount').textContent = 'Nominal: ' + amountText;
+        document.getElementById('proofModalImg').src = url;
+        document.getElementById('proofModalOpenTab').href = url;
+        modal.hidden = false;
+      };
+
+      window.closeProofModal = function () {
+        const modal = document.getElementById('proofPreviewModal');
+        if (modal) modal.hidden = true;
+      };
+
+      document.getElementById('proofPreviewModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'proofPreviewModal') window.closeProofModal();
+      });
+
       function renderQueue() {
         const tbody = document.getElementById('queue-tbody');
         const list = queueRows.filter((item) =>
@@ -746,7 +795,7 @@
             </td>
             <td class="py-3 text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1.5">
-                ${item.proofUrl ? `<a href="${item.proofUrl}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md mrz-soft font-semibold">Bukti</a>` : ''}
+                ${item.proofUrl ? `<button type="button" onclick="openProofModal('${item.id}', '${item.typeLabel}', '${rp(item.amount)}', '${item.proofUrl}')" class="px-2.5 py-1 rounded-md mrz-soft font-semibold cursor-pointer" style="color:var(--mint); border:1px solid var(--border)">Lihat Bukti</button>` : ''}
                 ${item.verifyUrl ? `
                   <form method="POST" action="${item.verifyUrl}" class="inline">
                     <input type="hidden" name="_token" value="{{ csrf_token() }}">
