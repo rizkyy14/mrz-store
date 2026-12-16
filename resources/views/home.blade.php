@@ -125,10 +125,15 @@
             <select name="payment_method" required class="w-full px-3 py-2.5 rounded-md mrz-input text-xs">
               <option value="Mandiri">Transfer m-Banking — Mandiri</option>
               <option value="BRI">Transfer m-Banking — BRI</option>
+              <option value="BCA">Transfer m-Banking — BCA</option>
+              <option value="QRIS">QRIS — Semua Bank &amp; e-Wallet</option>
               <option value="DANA">e-Wallet — DANA</option>
               <option value="OVO">e-Wallet — OVO</option>
               <option value="GoPay">e-Wallet — GoPay</option>
               <option value="ShopeePay">e-Wallet — ShopeePay</option>
+              @auth
+                <option value="MRZ_BALANCE">Saldo MRZ (Rp {{ number_format(auth()->user()->balance ?? 0, 0, ',', '.') }})</option>
+              @endauth
             </select>
             <button type="submit" id="quick-checkout-label" class="w-full py-2.5 rounded-md mrz-btn-primary text-sm font-semibold">Lanjut Checkout</button>
           </form>
