@@ -95,10 +95,11 @@
         'typeLabel' => 'Top-Up UID',
         'detail' => ($ord->game->name ?? 'Game') . ' · ' . ($ord->product->name ?? 'Paket Nominal') . (isset($ord->target_user_id) ? ' (UID ' . $ord->target_user_id . ')' : ''),
         'amount' => (float) ($ord->total_paid ?? 0),
-        'status' => strtoupper(str_replace('_', ' ', $statusRaw)),
+        'status' => $statusRaw === 'awaiting_verification' ? 'BUKTI TERKIRIM' : strtoupper(str_replace('_', ' ', $statusRaw)),
         'done' => $statusRaw === 'success',
         'url' => isset($ord->trx_code) ? route('topup.invoice', $ord->trx_code) : null,
         'confirmUrl' => ($statusRaw !== 'success' && isset($ord->trx_code)) ? route('admin.topup.confirm', $ord->trx_code) : null,
+        'proofUrl' => $ord->payment_proof_url ?? null,
       ]);
     }
     foreach ($adminWithdrawals->take(20) as $wd) {

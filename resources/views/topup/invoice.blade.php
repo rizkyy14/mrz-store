@@ -55,9 +55,31 @@
     $statusRaw = strtolower((string) ($inv->status ?? 'pending'));
     $isSuccess = in_array($statusRaw, ['success', 'paid', 'completed'], true);
     $isFailed = in_array($statusRaw, ['failed', 'expired', 'cancelled', 'refunded'], true);
-    $statusBg = $isSuccess ? 'var(--mint-soft)' : ($isFailed ? 'var(--danger-soft)' : 'var(--primary-soft)');
-    $statusColor = $isSuccess ? 'var(--mint)' : ($isFailed ? 'var(--danger)' : 'var(--primary-text)');
-    $statusIcon = $isSuccess ? 'check_circle' : ($isFailed ? 'cancel' : 'schedule');
+    $isAwaiting = $statusRaw === 'awaiting_verification';
+
+    $stepIndex = $isSuccess ? 2 : ($isAwaiting ? 1 : 0);
+    $timelineSteps = [
+      ['no' => '01', 'title' => 'Buat Pesanan & Bayar', 'desc' => 'Transfer sesuai nominal invoice'],
+      ['no' => '02', 'title' => 'Verifikasi Admin', 'desc' => 'Bukti dicek & mutasi dikonfirmasi'],
+      ['no' => '03', 'title' => 'Top-Up Masuk UID', 'desc' => 'Item dikirim ke akun game'],
+    ];
+
+    $paymentChannels = [
+      'Mandiri' => ['label' => 'Bank Mandiri', 'number' => '1060 0192 8374 6', 'holder' => 'a.n. MRZ Store'],
+      'BRI' => ['label' => 'Bank BRI', 'number' => '0341 0100 9821 530', 'holder' => 'a.n. MRZ Store'],
+      'BCA' => ['label' => 'Bank BCA', 'number' => '8290 1234 56', 'holder' => 'a.n. MRZ Store'],
+      'DANA' => ['label' => 'e-Wallet DANA', 'number' => '0812 6000 1410', 'holder' => 'a.n. MRZ Store'],
+      'OVO' => ['label' => 'e-Wallet OVO', 'number' => '0812 6000 1410', 'holder' => 'a.n. MRZ Store'],
+      'GoPay' => ['label' => 'e-Wallet GoPay', 'number' => '0812 6000 1410', 'holder' => 'a.n. MRZ Store'],
+      'ShopeePay' => ['label' => 'e-Wallet ShopeePay', 'number' => '0812 6000 1410', 'holder' => 'a.n. MRZ Store'],
+      'QRIS' => ['label' => 'QRIS All Payment', 'number' => 'ID10260001410MRZ', 'holder' => 'MRZ Store Digital'],
+    ];
+    $activeChannel = $paymentChannels[$paymentMethod] ?? ['label' => $paymentMethod, 'number' => '0812 6000 1410', 'holder' => 'a.n. MRZ Store'];
+    $proofUrl = $inv->payment_proof_url ?? null;
+
+    $statusBg = $isSuccess ? 'var(--mint-soft)' : ($isFailed ? 'var(--danger-soft)' : ($isAwaiting ? 'rgba(251,191,36,0.16)' : 'var(--primary-soft)'));
+    $statusColor = $isSuccess ? 'var(--mint)' : ($isFailed ? 'var(--danger)' : ($isAwaiting ? 'var(--gold)' : 'var(--primary-text)'));
+    $statusIcon = $isSuccess ? 'check_circle' : ($isFailed ? 'cancel' : ($isAwaiting ? 'hourglass_top' : 'schedule'));
 
     $issuedAt = isset($inv->created_at)
       ? $inv->created_at->format('d M Y · H:i') . ' WIB'
@@ -144,6 +166,76 @@
             </span>
           </div>
         </div>
+      </div>
+
+      <!-- Timeline Progress Top-Up -->
+      <div class="p-5 sm:px-8 border-b mrz-border no-print space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          @foreach($timelineSteps as $idx => $st)
+            @php $done = ! $isFailed && $idx <= $stepIndex; @endphp
+            <div class="rounded-lg p-3 border mrz-border {{ $done ? 'mrz-btn-primary' : 'mrz-soft mrz-muted' }}">
+              <div class="flex items-center justify-between text-[11px] font-mono-code font-bold">
+                <span>STEP {{ $st['no'] }}</span>
+                @if($done)
+                  <span class="material-symbols-outlined text-[15px]">check_circle</span>
+                @endif
+              </div>
+              <div class="text-xs font-bold mt-1">{{ $st['title'] }}</div>
+              <div class="text-[11px] opacity-85 mt-0.5">{{ $st['desc'] }}</div>
+            </div>
+          @endforeach
+        </div>
+
+        @if(! $isSuccess && ! $isFailed && $paymentMethod !== 'MRZ_BALANCE')
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl mrz-soft p-4 sm:p-5 border mrz-border">
+            <div class="space-y-2.5">
+              <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="background: var(--primary-soft); color: var(--primary-text);">
+                Tujuan Pembayaran
+              </span>
+              <h2 class="font-headline text-base font-bold">{{ $activeChannel['label'] }}</h2>
+              <p class="text-xs mrz-muted">Transfer tepat sebesar <strong class="font-mono-code" style="color: var(--mint);">Rp {{ number_format($totalPaid, 0, ',', '.') }}</strong> ke nomor berikut:</p>
+
+              <div class="flex items-center justify-between gap-2 rounded-lg mrz-card px-3.5 py-2.5 border mrz-border">
+                <div>
+                  <div id="payTargetNumber" class="font-mono-code text-base font-extrabold tracking-wide">{{ $activeChannel['number'] }}</div>
+                  <div class="text-[11px] mrz-muted">{{ $activeChannel['holder'] }}</div>
+                </div>
+                <button type="button" onclick="copyPayTarget()" class="px-3 py-1.5 rounded-md mrz-btn-primary text-xs font-semibold shrink-0 cursor-pointer">
+                  Salin Nomor
+                </button>
+              </div>
+
+              @if($isAwaiting)
+                <p class="text-xs font-semibold" style="color: var(--gold);">
+                  Bukti transfer sudah diterima. Halaman ini otomatis ter-update begitu Admin mengonfirmasi pesanan.
+                </p>
+              @endif
+            </div>
+
+            <form method="POST" action="{{ route('topup.invoice.proof', $trxCode) }}" enctype="multipart/form-data" class="space-y-3 border-t md:border-t-0 md:border-l mrz-border pt-3 md:pt-0 md:pl-5">
+              @csrf
+              <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="background: var(--mint-soft); color: var(--mint);">
+                Konfirmasi Bukti Bayar
+              </span>
+              <h3 class="font-headline text-base font-bold">{{ $proofUrl ? 'Perbarui Bukti Transfer' : 'Unggah Bukti Transfer' }}</h3>
+              <p class="text-xs mrz-muted">Upload foto struk / screenshot mutasi transfer (JPG, PNG, WEBP, maks 4 MB).</p>
+              <input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required
+                     class="w-full rounded-lg mrz-input p-2.5 text-xs">
+              <button type="submit" class="w-full py-2.5 rounded-lg mrz-btn-mint text-xs font-bold cursor-pointer">
+                {{ $proofUrl ? 'Kirim Ulang Bukti Pembayaran' : 'Kirim Bukti Pembayaran' }}
+              </button>
+
+              @if($proofUrl)
+                <div class="pt-1">
+                  <a href="{{ $proofUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline" style="color: var(--primary-text);">
+                    <span class="material-symbols-outlined text-[15px]">image</span>
+                    Lihat Bukti yang Sudah Diunggah
+                  </a>
+                </div>
+              @endif
+            </form>
+          </div>
+        @endif
       </div>
 
       <!-- 3 Kartu Metadata -->
@@ -287,7 +379,21 @@
           }
         }, 4000);
       }
-    })();
+    }
+  )();
+
+  function copyPayTarget() {
+      const num = document.getElementById('payTargetNumber')?.textContent?.trim();
+      if (!num) return;
+      navigator.clipboard?.writeText(num).finally(() => {
+        const toast = document.getElementById('inv-toast');
+        const toastMsg = document.getElementById('inv-toast-msg');
+        if (toast && toastMsg) {
+          toastMsg.textContent = `Nomor tujuan ${num} berhasil disalin.`;
+          toast.hidden = false;
+        }
+      });
+    }
   </script>
 </body>
 </html>

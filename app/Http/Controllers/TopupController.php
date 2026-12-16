@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\TopupOrder;
 use App\Models\TopupProduct;
+use App\Services\SupabaseStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class TopupController extends Controller
             'target_user_id' => ['required', 'string', 'max:80'],
             'target_server' => ['nullable', 'string', 'max:50'],
             'customer_whatsapp' => ['nullable', 'string', 'max:25'],
-            'payment_method' => ['required', 'in:Mandiri,BRI,BCA,DANA,OVO,GoPay,ShopeePay,MRZ_BALANCE'],
+            'payment_method' => ['required', 'in:Mandiri,BRI,BCA,DANA,OVO,GoPay,ShopeePay,QRIS,MRZ_BALANCE'],
         ]);
 
         $product = TopupProduct::with('game')->findOrFail($data['product_id']);
@@ -67,9 +68,35 @@ class TopupController extends Controller
 
         $msg = $useBalance
             ? 'Pembayaran via Saldo MRZ berhasil! Top-up sedang diproses.'
-            : 'Pesanan dibuat! Silakan transfer via ' . $order->payment_method . ' lalu tunggu konfirmasi admin.';
+            : 'Invoice dibuat! Silakan lakukan pembayaran via ' . $order->payment_method . ' lalu unggah bukti transfer.';
 
         return redirect()->route('topup.invoice', $order->trx_code)->with('success', $msg);
+    }
+
+    public function uploadPaymentProof(Request $request, string $trx_code, SupabaseStorageService $storage)
+    {
+        $order = TopupOrder::where('trx_code', $trx_code)->firstOrFail();
+
+        if (! in_array(strtolower((string) $order->status), ['pending', 'awaiting_verification'], true)) {
+            return back()->with('error', 'Status pesanan ini sudah final dan tidak dapat mengunggah bukti lagi.');
+        }
+
+        $request->validate([
+            'proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [
+            'proof.required' => 'Pilih file gambar bukti transfer terlebih dahulu.',
+            'proof.image' => 'File harus berupa gambar (JPG, PNG, atau WEBP).',
+            'proof.max' => 'Ukuran maksimal bukti transfer adalah 4 MB.',
+        ]);
+
+        $url = $storage->uploadProof($request->file('proof'), 'topup-payments');
+
+        $order->update([
+            'payment_proof_url' => $url,
+            'status' => 'awaiting_verification',
+        ]);
+
+        return back()->with('success', 'Bukti pembayaran berhasil dikirim! Admin sedang memverifikasi mutasi Anda.');
     }
 
     public function invoice(string $trx_code)

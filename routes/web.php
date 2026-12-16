@@ -33,6 +33,7 @@ Route::get('/akun/{listing:code}', [MarketplaceController::class, 'show'])->name
 Route::post('/topup/order', [TopupController::class, 'store'])->name('topup.store');
 Route::get('/topup/invoice/{trx_code}', [TopupController::class, 'invoice'])->name('topup.invoice');
 Route::get('/topup/invoice/{trx_code}/status', [TopupController::class, 'status'])->name('topup.invoice.status');
+Route::post('/topup/invoice/{trx_code}/payment-proof', [TopupController::class, 'uploadPaymentProof'])->name('topup.invoice.proof');
 
 // Autentikasi
 Route::middleware('guest')->group(function () {
