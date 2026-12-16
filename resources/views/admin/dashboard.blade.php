@@ -141,15 +141,6 @@
     <aside class="lg:w-64 lg:min-h-screen mrz-card border-t-0 border-l-0 border-b lg:border-b-0 lg:border-r flex flex-col justify-between shrink-0">
       <div class="p-4 sm:p-5 flex flex-col gap-5">
         <div class="flex items-center justify-between gap-2">
-          <button type="button" data-admin-tab="overview" class="flex items-center gap-2.5 text-left">
-            <span class="w-9 h-9 rounded-md mrz-btn-primary flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[20px]">diamond</span>
-            </span>
-            <span>
-              <img src="{{ asset('images/logo.png') }}" alt="MRZ Store" class="mrz-logo h-7 w-auto">
-              <span class="block text-[11px] font-semibold pt-1" style="color: var(--mint);">Admin Console</span>
-            </span>
-          </button>
 
           <button type="button" data-menu-toggle="adminMobileNav" aria-label="Buka menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-md mrz-soft">
             <span class="material-symbols-outlined text-[20px]">menu</span>
