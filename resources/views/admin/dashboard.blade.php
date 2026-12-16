@@ -617,7 +617,7 @@
     </div>
   </div>
 
-  <script>
+<script>
     (function () {
       const TITLES = {
         overview: 'Ringkasan Operasional',
@@ -858,43 +858,43 @@
 
       renderChart('today');
       renderQueue();
+
       const liveStampUrl = @json(route('admin.live_stamp'));
       let currentStamp = null;
+      let pendingReload = false;
 
       function isAdminBusy() {
         const el = document.activeElement;
         if (el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return true;
         const inlineForm = document.getElementById('inlineCreateListingForm');
         if (inlineForm && !inlineForm.hidden) return true;
-        return document.hidden;
+        const proofModal = document.getElementById('proofPreviewModal');
+        if (proofModal && !proofModal.hidden) return true;
+        return false;
       }
 
-      async function syncAdminInBackground() {
-        const res = await fetch(window.location.pathname, {
-          headers: { 'X-Requested-With': 'XMLHttpRequest' },
-          cache: 'no-store',
-        });
-        if (!res.ok) return;
-
-        const html = await res.text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-
-        ['kpi-revenue', 'kpi-orders', 'kpi-escrow', 'kpi-listings'].forEach((id) => {
-          const fresh = doc.getElementById(id);
-          const target = document.getElementById(id);
-          if (fresh && target) target.textContent = fresh.textContent;
-        });
-
-        const match = html.match(/const queueRows = (\[[\s\S]*?\]);/);
-        if (match) {
-          const latestRows = JSON.parse(match[1]);
-          queueRows.splice(0, queueRows.length, ...latestRows);
-          renderQueue();
+      function triggerSmartReload() {
+        if (isAdminBusy()) {
+          pendingReload = true;
+          return;
         }
+        const activeBtn = document.querySelector('.admin-nav-btn.mrz-btn-primary');
+        const activeTab = activeBtn ? activeBtn.dataset.adminTab : '';
+        if (activeTab) {
+          history.replaceState(null, '', '#' + activeTab);
+        }
+        window.location.reload();
       }
+
+      document.addEventListener('focusout', () => {
+        if (pendingReload) {
+          setTimeout(() => {
+            if (!isAdminBusy()) triggerSmartReload();
+          }, 300);
+        }
+      });
 
       async function checkLiveUpdates() {
-        if (isAdminBusy()) return;
         try {
           const res = await fetch(liveStampUrl, {
             headers: { 'Accept': 'application/json' },
@@ -908,7 +908,7 @@
             currentStamp = data.stamp;
           } else if (data.stamp !== currentStamp) {
             currentStamp = data.stamp;
-            await syncAdminInBackground();
+            triggerSmartReload();
           }
         } catch (_) {
           // Abaikan gangguan jaringan sesaat
@@ -916,7 +916,7 @@
       }
 
       checkLiveUpdates();
-      setInterval(checkLiveUpdates, 5000);
+      setInterval(checkLiveUpdates, 2500);
     })();
   </script>
 </body>

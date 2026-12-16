@@ -12,19 +12,19 @@ use App\Http\Controllers\TopupController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/admin/live-stamp', function () {
-    abort_unless(Auth::user()?->isAdmin(), 403);
+    abort_unless(auth()->check() && auth()->user()->isAdmin(), 403);
 
     $parts = [
-        EscrowTransaction::count() . ':' . (EscrowTransaction::max('updated_at') ?? ''),
-        TopupOrder::count() . ':' . (TopupOrder::max('updated_at') ?? ''),
-        Withdrawal::count() . ':' . (Withdrawal::max('updated_at') ?? ''),
-        AccountListing::count() . ':' . (AccountListing::max('updated_at') ?? ''),
+        \App\Models\TopupOrder::count() . ':' . (\App\Models\TopupOrder::max('updated_at') ?? '0'),
+        \App\Models\EscrowTransaction::count() . ':' . (\App\Models\EscrowTransaction::max('updated_at') ?? '0'),
+        \App\Models\Withdrawal::count() . ':' . (\App\Models\Withdrawal::max('updated_at') ?? '0'),
+        \App\Models\AccountListing::count() . ':' . (\App\Models\AccountListing::max('updated_at') ?? '0'),
     ];
 
     return response()->json([
         'stamp' => md5(implode('|', $parts)),
     ]);
-})->middleware('auth')->name('admin.live_stamp');
+})->name('admin.live_stamp');
 
 // Halaman Publik
 Route::get('/', [HomeController::class, 'index'])->name('home');
