@@ -64,7 +64,7 @@ class EscrowController extends Controller
         $escrow = EscrowTransaction::create([
             'trx_code' => 'MRZ-RB-' . now()->format('Ymd') . strtoupper(Str::random(4)),
             'invite_token' => Str::random(32),
-            'seller_id' => Auth::id(),
+            'seller_id' => (int) Auth::id(),
             'custom_title' => $data['custom_title'],
             'custom_notes' => $data['custom_notes'] ?? null,
             'amount' => $data['amount'],
@@ -165,7 +165,7 @@ class EscrowController extends Controller
         $escrow = EscrowTransaction::where('trx_code', $trx_code)->firstOrFail();
         $user = Auth::user();
 
-        if ($escrow->buyer_id !== $user->id || $escrow->status !== 'pending_payment') {
+        if ((int) $escrow->buyer_id !== (int) $user->id || $escrow->status !== 'pending_payment') {
             return back()->with('error', 'Pembayaran tidak valid untuk status transaksi ini.');
         }
 
@@ -193,7 +193,7 @@ class EscrowController extends Controller
     {
         $escrow = EscrowTransaction::where('trx_code', $trx_code)->firstOrFail();
 
-        if ($escrow->seller_id !== Auth::id() || $escrow->status !== 'funds_held') {
+        if ((int) $escrow->seller_id !== (int) Auth::id() || $escrow->status !== 'funds_held') {
             return back()->with('error', 'Aksi penyerahan akun tidak diizinkan.');
         }
 
@@ -214,7 +214,7 @@ class EscrowController extends Controller
     {
         $escrow = EscrowTransaction::where('trx_code', $trx_code)->firstOrFail();
 
-        if ($escrow->buyer_id !== Auth::id() || $escrow->status !== 'handover') {
+        if ((int) $escrow->buyer_id !== (int) Auth::id() || $escrow->status !== 'handover') {
             return back()->with('error', 'Konfirmasi penerimaan tidak valid.');
         }
 
@@ -230,7 +230,7 @@ class EscrowController extends Controller
     {
         $escrow = EscrowTransaction::where('trx_code', $trx_code)->firstOrFail();
 
-        if ($escrow->buyer_id !== Auth::id() || !in_array($escrow->status, ['handover', 'cooling_period'])) {
+        if ((int) $escrow->buyer_id !== (int) Auth::id() || !in_array($escrow->status, ['handover', 'cooling_period'])) {
             return back()->with('error', 'Transaksi belum bisa diselesaikan.');
         }
 
@@ -243,7 +243,7 @@ class EscrowController extends Controller
     {
         $escrow = EscrowTransaction::where('trx_code', $trx_code)->firstOrFail();
 
-        if ($escrow->buyer_id !== Auth::id() || !in_array($escrow->status, ['handover', 'cooling_period'])) {
+        if ((int) $escrow->buyer_id !== (int) Auth::id() || !in_array($escrow->status, ['handover', 'cooling_period'])) {
             return back()->with('error', 'Komplain hanya dapat diajukan saat tahap serah terima atau cooling period.');
         }
 
