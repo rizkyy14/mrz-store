@@ -129,17 +129,6 @@
                         <p><strong>Mandiri:</strong> <span class="font-mono-code">1060 0192 8374 6</span> a.n. MRZ Store</p>
                         <p><strong>DANA / OVO / GoPay:</strong> <span class="font-mono-code">0812 6000 1410</span> a.n. MRZ Store</p>
                     </div>
-
-                    @if((float) auth()->user()->balance >= (float) $escrow->total_paid)
-                        <form method="POST" action="{{ route('escrow.pay', $escrow->trx_code) }}" class="pt-2 border-t mrz-border space-y-2">
-                            @csrf
-                            <input type="hidden" name="payment_method" value="MRZ_BALANCE">
-                            <p class="text-[11px] mrz-muted">Saldo MRZ Anda: <strong class="font-mono-code" style="color: var(--mint);">Rp {{ number_format(auth()->user()->balance, 0, ',', '.') }}</strong></p>
-                            <button type="submit" class="w-full rounded-md mrz-btn-primary py-2.5 text-xs font-semibold cursor-pointer">
-                                Bayar Instan dengan Saldo MRZ
-                            </button>
-                        </form>
-                    @endif
                 </div>
 
                 <form method="POST" action="{{ route('escrow.payment_proof', $escrow->trx_code) }}" enctype="multipart/form-data" class="space-y-3">

@@ -82,8 +82,8 @@ class EscrowController extends Controller
         $escrow = EscrowTransaction::where('invite_token', $token)->firstOrFail();
         $user = Auth::user();
 
-        if ($escrow->seller_id !== $user->id && is_null($escrow->buyer_id)) {
-            $escrow->update(['buyer_id' => $user->id]);
+        if ((int) $escrow->seller_id !== (int) $user->id && is_null($escrow->buyer_id)) {
+            $escrow->update(['buyer_id' => (int) $user->id]);
         }
 
         return redirect()->route('escrow.room', $escrow->trx_code);
@@ -141,7 +141,7 @@ class EscrowController extends Controller
     {
         $escrow = EscrowTransaction::where('trx_code', $trx_code)->firstOrFail();
 
-        if ($escrow->buyer_id !== Auth::id() || $escrow->status !== 'pending_payment') {
+        if ((int) $escrow->buyer_id !== (int) Auth::id() || $escrow->status !== 'pending_payment') {
             return back()->with('error', 'Unggah bukti transfer hanya tersedia untuk pembeli pada status pending_payment.');
         }
 
