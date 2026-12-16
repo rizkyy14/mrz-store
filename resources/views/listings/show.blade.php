@@ -23,7 +23,7 @@
         'price' => (float) $i->price,
         'status' => $i->status,
         'detailUrl' => route('listings.show', $i->code),
-        'notifyUrl' => route('listings.notify_seller', $i->id)
+        'notifyUrl' => route('listings.notify_seller', $i->id),
         'checkoutUrl' => route('escrow.checkout', $i->id),
         'status' => $i->status,
         'thumb' => $shots[0],

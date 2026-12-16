@@ -55,24 +55,12 @@
           <span data-theme-label class="hidden sm:inline">Terang</span>
         </button>
 @auth
-          @php
-            $isSellerUser = auth()->user()->listings()->exists()
-              || \App\Models\EscrowTransaction::where('seller_id', auth()->id())->exists()
-              || (float) (auth()->user()->balance ?? 0) > 0;
-          @endphp
           @if(auth()->user()->isAdmin())
             <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
               <span class="w-6 h-6 rounded-full mrz-btn-primary inline-flex items-center justify-center text-[11px] font-bold">
                 {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
               </span>
               <span>Admin Console</span>
-            </a>
-          @elseif($isSellerUser)
-            <a href="{{ route('member.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
-              <span class="w-6 h-6 rounded-full mrz-btn-primary inline-flex items-center justify-center text-[11px] font-bold">
-                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-              </span>
-              <span>Dashboard</span>
             </a>
           @endif
 
