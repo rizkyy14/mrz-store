@@ -20,7 +20,7 @@ class EscrowController extends Controller
             return back()->with('error', 'Akun ini sudah terjual atau sedang dalam transaksi rekber lain.');
         }
 
-        if ($listing->seller_id === $user->id) {
+        if ((int) $listing->seller_id === (int) $user->id) {
             return back()->with('error', 'Anda tidak dapat membeli akun milik sendiri.');
         }
 
@@ -33,8 +33,8 @@ class EscrowController extends Controller
                 'trx_code' => 'MRZ-RB-' . now()->format('Ymd') . strtoupper(Str::random(4)),
                 'invite_token' => Str::random(32),
                 'listing_id' => $listing->id,
-                'seller_id' => $listing->seller_id,
-                'buyer_id' => $user->id,
+                'seller_id' => (int) $listing->seller_id,
+                'buyer_id' => (int) $user->id,
                 'amount' => $listing->price,
                 'admin_fee' => $fee,
                 'total_paid' => $listing->price + $fee,
@@ -96,7 +96,11 @@ class EscrowController extends Controller
             ->firstOrFail();
 
         $user = Auth::user();
-        if (!$user->isAdmin() && $escrow->seller_id !== $user->id && $escrow->buyer_id !== $user->id) {
+        $isParticipant = $user->isAdmin()
+            || (int) $escrow->seller_id === (int) $user->id
+            || (int) $escrow->buyer_id === (int) $user->id;
+
+        if (! $isParticipant) {
             abort(403, 'Anda tidak memiliki akses ke ruang rekber ini.');
         }
 
@@ -107,6 +111,30 @@ class EscrowController extends Controller
         }
 
         return view('escrow.room', compact('escrow'));
+    }
+
+    public function cancel(string $trx_code)
+    {
+        $escrow = EscrowTransaction::with('listing')->where('trx_code', $trx_code)->firstOrFail();
+        $user = Auth::user();
+
+        if ((int) $escrow->buyer_id !== (int) $user->id && ! $user->isAdmin()) {
+            return back()->with('error', 'Hanya pembeli atau admin yang dapat membatalkan pesanan ini.');
+        }
+
+        if ($escrow->status !== 'pending_payment') {
+            return back()->with('error', 'Transaksi yang sudah dibayar tidak dapat dibatalkan sepihak.');
+        }
+
+        DB::transaction(function () use ($escrow) {
+            $escrow->update(['status' => 'cancelled']);
+            if ($escrow->listing && $escrow->listing->status === 'in_escrow') {
+                $escrow->listing->update(['status' => 'available']);
+            }
+        });
+
+        return redirect()->route('listings.index')
+            ->with('success', 'Pesanan rekber dibatalkan. Status akun telah dikembalikan ke etalase.');
     }
 
     public function uploadPaymentProof(Request $request, string $trx_code, SupabaseStorageService $storage)

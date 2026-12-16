@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/rekber/join/{token}', [EscrowController::class, 'joinPrivate'])->name('escrow.private.join');
 
     // Room Transaksi Rekber & State Transitions
+    Route::post('/rekber/room/{trx_code}/cancel', [EscrowController::class, 'cancel'])->name('escrow.cancel');
     Route::get('/rekber/room/{trx_code}', [EscrowController::class, 'room'])->name('escrow.room');
     Route::post('/rekber/room/{trx_code}/payment-proof', [EscrowController::class, 'uploadPaymentProof'])->name('escrow.payment_proof');
     Route::post('/rekber/room/{trx_code}/pay', [EscrowController::class, 'pay'])->name('escrow.pay');

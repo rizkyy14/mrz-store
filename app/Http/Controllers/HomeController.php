@@ -20,7 +20,7 @@ class HomeController extends Controller
             ->get();
 
         $listingsQuery = AccountListing::with(['game', 'seller'])
-            ->where('status', 'available')
+            ->whereIn('status', ['available', 'in_escrow'])
             ->latest();
 
         if ($request->filled('game')) {

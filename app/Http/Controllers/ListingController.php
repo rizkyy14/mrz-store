@@ -14,7 +14,7 @@ class ListingController extends Controller
     public function index()
     {
         $listings = Listing::with(['game', 'seller'])
-            ->where('status', 'available')
+            ->whereIn('status', ['available', 'in_escrow'])
             ->latest()
             ->get();
 
