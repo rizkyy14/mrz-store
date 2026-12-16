@@ -155,6 +155,10 @@
               <span class="block text-[11px] font-semibold pt-1" style="color: var(--mint);">Admin Console</span>
             </span>
           </button>
+          <button type="button" data-admin-tab="overview" class="admin-nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-semibold text-left mrz-btn-primary cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">dashboard</span>
+            <span>Ringkasan</span>
+          </button>
           <button type="button" data-admin-tab="queue" class="admin-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-xs font-semibold text-left mrz-soft">
             <span class="flex items-center gap-2.5">
               <span class="material-symbols-outlined text-[18px]">bolt</span>
