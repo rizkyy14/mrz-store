@@ -15,16 +15,27 @@ class MemberController extends Controller
     {
         $user = Auth::user();
 
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        $isSeller = $user->listings()->exists()
+            || EscrowTransaction::where('seller_id', $user->id)->exists()
+            || (float) $user->balance > 0
+            || $user->withdrawals()->exists();
+
+        if (! $isSeller) {
+            return redirect()->route('home');
+        }
+
         $myListings = $user->listings()->with('game')->latest()->get();
 
         $escrows = EscrowTransaction::with(['listing.game', 'seller', 'buyer'])
-            ->where(function ($q) use ($user) {
-                $q->where('seller_id', $user->id)->orWhere('buyer_id', $user->id);
-            })
+            ->where('seller_id', $user->id)
             ->latest()
             ->get();
 
-        $topupOrders = $user->topupOrders()->with('product.game')->latest()->get();
+        $topupOrders = collect();
         $withdrawals = $user->withdrawals()->latest()->get();
 
         return view('member.dashboard', compact('user', 'myListings', 'escrows', 'topupOrders', 'withdrawals'));

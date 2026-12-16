@@ -21,6 +21,7 @@
         'desc' => $i->description ?? '',
         'seller' => '@' . ($i->seller->username ?? $i->seller->name ?? 'seller'),
         'price' => (float) $i->price,
+        'status' => $i->status,
         'detailUrl' => route('listings.show', $i->code),
         'checkoutUrl' => route('escrow.checkout', $i->id),
         'thumb' => $shots[0],
@@ -119,8 +120,16 @@
             @if($listing->status === 'available')
               <form method="POST" action="{{ route('escrow.checkout', $listing->id) }}" class="w-full sm:w-auto">
                 @csrf
-                <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-md mrz-btn-mint text-sm font-semibold">Beli via Rekber</button>
+                <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-md mrz-btn-mint text-sm font-semibold cursor-pointer">Beli via Rekber</button>
               </form>
+            @elseif($listing->status === 'in_escrow')
+              <span class="px-4 py-2.5 rounded-md text-xs font-semibold" style="background: rgba(251,191,36,0.16); color: var(--gold); border: 1px solid var(--border);">
+                Sedang Dalam Proses Rekber
+              </span>
+            @else
+              <span class="px-4 py-2.5 rounded-md text-xs font-semibold" style="background: var(--danger-soft); color: var(--danger);">
+                Akun Sudah Terjual
+              </span>
             @endif
           </div>
         </div>
@@ -195,10 +204,14 @@
               <span class="font-mono-code text-sm font-semibold" style="color:var(--mint)">${rp(x.price)}</span>
               <div class="flex items-center gap-1.5">
                 <a href="${x.detailUrl}" class="px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">Lihat SS</a>
-                <form method="POST" action="${x.checkoutUrl}">
-                  <input type="hidden" name="_token" value="${token}">
-                  <button type="submit" class="px-3 py-1.5 rounded-md mrz-btn-primary text-xs font-semibold">Checkout</button>
-                </form>
+                ${x.status === 'available' ? `
+                  <form method="POST" action="${x.checkoutUrl}">
+                    <input type="hidden" name="_token" value="${token}">
+                    <button type="submit" class="px-3 py-1.5 rounded-md mrz-btn-primary text-xs font-semibold cursor-pointer">Checkout</button>
+                  </form>
+                ` : `
+                  <span class="px-3 py-1.5 rounded-md text-xs font-semibold" style="background:rgba(251,191,36,0.16); color:var(--gold);">Dalam Rekber</span>
+                `}
               </div>
             </div>
           </article>

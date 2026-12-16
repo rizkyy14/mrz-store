@@ -55,19 +55,26 @@
           <span data-theme-label class="hidden sm:inline">Terang</span>
         </button>
 @auth
-          <a href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('member.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
-            <span class="font-mono-code tabular-nums">Rp {{ number_format(auth()->user()->balance ?? 0, 0, ',', '.') }}</span>
-            <span class="mrz-muted">|</span>
-            <span class="mrz-muted">{{ auth()->user()->username ?? auth()->user()->name }}</span>
-          </a>
-          <form method="POST" action="{{ route('logout') }}" class="inline">
-            @csrf
-            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-rose-500/15 border border-rose-400/35 text-rose-200 hover:bg-rose-500/25 text-xs font-semibold transition cursor-pointer">
-              Logout
-            </button>
-          </form>
-        @else
-          <a href="{{ route('login') }}" class="px-4 py-2 rounded-md mrz-btn-primary text-xs font-semibold">Masuk</a>
+          @php
+            $canAccessSellerDash = auth()->user()->listings()->exists()
+              || \App\Models\EscrowTransaction::where('seller_id', auth()->id())->exists()
+              || (float) (auth()->user()->balance ?? 0) > 0;
+          @endphp
+          @if(auth()->user()->isAdmin())
+            <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
+              <span class="w-6 h-6 rounded-full mrz-btn-primary inline-flex items-center justify-center text-[11px] font-bold">
+                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+              </span>
+              <span>Admin Console</span>
+            </a>
+          @elseif($canAccessSellerDash)
+            <a href="{{ route('member.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
+              <span class="w-6 h-6 rounded-full mrz-btn-primary inline-flex items-center justify-center text-[11px] font-bold">
+                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+              </span>
+              <span>Dashboard Seller</span>
+            </a>
+          @endif
         @endauth
       </div>
     </div>
