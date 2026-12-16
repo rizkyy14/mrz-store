@@ -263,7 +263,7 @@
                             @endforelse
                         </div>
                     </div>
-
+{{-- 
                     <div class="bento-card mrz-card p-5 flex flex-col justify-between">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold member-ink">Hari Tenang (Cooling Period)</span>
@@ -309,7 +309,7 @@
                                 <div class="h-full rounded-full bg-emerald-400" style="width: 0%"></div>
                             </div>
                         @endif
-                    </div>
+                    </div> --}}
                 </div>
 
                 {{-- Baris Bawah: Statistik Seller & Kartu Saldo --}}
