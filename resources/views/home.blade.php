@@ -212,10 +212,12 @@
     </div>
   </footer>
 
-  @php
+@php
     $gameProductsMap = $gamesCollection->mapWithKeys(fn ($g) => [
-      (string) $g->id => $g->topupProducts->take(6)->map(fn ($p) => [
-        'id' => $p->id, 'name' => $p->name, 'price' => (float) $p->selling_price,
+      (string) $g->id => $g->topupProducts->map(fn ($p) => [
+        'id' => $p->id,
+        'name' => $p->name,
+        'price' => (float) $p->selling_price,
       ])->values(),
     ]);
   @endphp
@@ -229,37 +231,24 @@
       const cta = document.getElementById('quick-checkout-label');
       const rp = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
-      function setTab(isTopup) {
-        tTopup.classList.toggle('mrz-btn-primary', isTopup);
-        tTopup.classList.toggle('mrz-muted', !isTopup);
-        tRekber.classList.toggle('mrz-btn-mint', !isTopup);
-        tRekber.classList.toggle('mrz-muted', isTopup);
-        pTopup.hidden = !isTopup;
-        pRekber.hidden = isTopup;
-      }
-      tTopup.addEventListener('click', () => setTab(true));
-      tRekber.addEventListener('click', () => setTab(false));
-
-      const gameSelect = document.getElementById('quick-game-select');
-      const packGrid = document.getElementById('quick-pack-grid');
-      const productInput = document.getElementById('selected-product-id');
-      const cta = document.getElementById('quick-checkout-label');
-      const rp = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
-
       function renderPacks(id) {
+        if (!packGrid || !productInput || !cta) return;
         const list = productsByGame[String(id)] || [];
         packGrid.innerHTML = '';
+
         if (!list.length) {
           productInput.value = '';
-          cta.textContent = 'Pilih Paket';
+          cta.textContent = 'Paket Belum Tersedia';
+          packGrid.innerHTML = '<div class="col-span-full text-[11px] mrz-muted py-2">Belum ada paket top-up aktif untuk game ini.</div>';
           return;
         }
+
         list.forEach((p, idx) => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'p-2 rounded-md text-left mrz-card text-xs';
+          b.className = 'p-2.5 rounded-md text-left mrz-card text-xs transition cursor-pointer';
           if (idx === 0) b.style.borderColor = 'var(--primary)';
-          b.innerHTML = `<div class="font-semibold truncate">${p.name}</div><div class="font-mono-code" style="color:var(--mint)">${rp(p.price)}</div>`;
+          b.innerHTML = `<div class="font-semibold truncate">${p.name}</div><div class="font-mono-code mt-0.5" style="color:var(--mint)">${rp(p.price)}</div>`;
           b.addEventListener('click', () => {
             packGrid.querySelectorAll('button').forEach((x) => (x.style.borderColor = 'var(--border)'));
             b.style.borderColor = 'var(--primary)';
@@ -268,29 +257,35 @@
           });
           packGrid.appendChild(b);
         });
+
         productInput.value = list[0].id;
         cta.textContent = `Lanjut Checkout (${rp(list[0].price)})`;
       }
+
       if (gameSelect) {
         gameSelect.addEventListener('change', () => renderPacks(gameSelect.value));
         renderPacks(gameSelect.value);
       }
+
       document.querySelectorAll('.game-cover-card').forEach((card) => {
         card.addEventListener('click', () => {
-          setTab(true);
-          gameSelect.value = card.dataset.selectGame;
-          renderPacks(gameSelect.value);
+          if (gameSelect && card.dataset.selectGame) {
+            gameSelect.value = card.dataset.selectGame;
+            renderPacks(gameSelect.value);
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       });
 
       let sec = 2 * 3600 + 14 * 60 + 38;
       const timer = document.getElementById('flash-timer');
-      setInterval(() => {
-        if (sec > 0) sec--;
-        timer.textContent = [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60]
-          .map((v) => String(v).padStart(2, '0')).join(':');
-      }, 1000);
+      if (timer) {
+        setInterval(() => {
+          if (sec > 0) sec--;
+          timer.textContent = [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60]
+            .map((v) => String(v).padStart(2, '0')).join(':');
+        }, 1000);
+      }
     })();
   </script>
 </body>
