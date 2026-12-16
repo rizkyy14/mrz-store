@@ -35,10 +35,40 @@ class MemberController extends Controller
             ->latest()
             ->get();
 
+        $inquiries = \App\Models\ListingInquiry::with(['listing.game', 'buyer'])
+            ->where('seller_id', $user->id)
+            ->where('status', 'new')
+            ->latest()
+            ->get();
+
         $topupOrders = collect();
         $withdrawals = $user->withdrawals()->latest()->get();
 
-        return view('member.dashboard', compact('user', 'myListings', 'escrows', 'topupOrders', 'withdrawals'));
+        return view('member.dashboard', compact('user', 'myListings', 'escrows', 'inquiries', 'topupOrders', 'withdrawals'));
+    }
+
+    public function liveStamp()
+    {
+        $userId = Auth::id();
+
+        $parts = [
+            \App\Models\ListingInquiry::where('seller_id', $userId)->count() . ':' . (\App\Models\ListingInquiry::where('seller_id', $userId)->max('updated_at') ?? '0'),
+            EscrowTransaction::where('seller_id', $userId)->count() . ':' . (EscrowTransaction::where('seller_id', $userId)->max('updated_at') ?? '0'),
+            Withdrawal::where('user_id', $userId)->count() . ':' . (Withdrawal::where('user_id', $userId)->max('updated_at') ?? '0'),
+        ];
+
+        return response()->json([
+            'stamp' => md5(implode('|', $parts)),
+        ]);
+    }
+
+    public function dismissInquiry(\App\Models\ListingInquiry $inquiry)
+    {
+        if ((int) $inquiry->seller_id === (int) Auth::id()) {
+            $inquiry->update(['status' => 'contacted']);
+        }
+
+        return back()->with('success', 'Notifikasi minat pembeli ditandai sudah dihubungi.');
     }
 
     public function requestWithdraw(Request $request)

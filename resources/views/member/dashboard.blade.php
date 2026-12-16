@@ -150,13 +150,13 @@
                 {{-- Hero Banner --}}
                 <div class="relative overflow-hidden rounded-[24px] mrz-soft p-7 md:p-8">
                     <div class="absolute -right-10 -top-10 w-52 h-52 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none"></div>
-                    <p class="text-[11px] uppercase tracking-[0.16em] member-subtext font-semibold">MRZ Store Member Hub</p>
+                    <p class="text-[11px] uppercase tracking-[0.16em] member-subtext font-semibold">MRZ Store Seller Hub</p>
                     <h1 class="font-editorial member-ink text-4xl md:text-5xl leading-[1.05] mt-2">
                         Trade safer <span class="italic member-accent-text">together</span>
                     </h1>
                     <p class="text-xs member-subtext mt-2.5 max-w-md leading-relaxed">
-                        Halo, <strong class="member-ink">{{ $user->name }}</strong>. Saldo tersedia sebesar
-                        <strong class="member-ink">Rp{{ number_format($user->balance, 0, ',', '.') }}</strong>, siap ditarik atau dipakai top-up instan.
+                        Halo, <strong class="member-ink">{{ $user->name }}</strong>. Saldo penjualan tersedia sebesar
+                        <strong class="member-ink">Rp{{ number_format($user->balance, 0, ',', '.') }}</strong>, siap ditarik kapan saja.
                     </p>
                     <div class="mt-5 flex flex-wrap gap-2.5">
                         <button type="button" onclick="openPrivateModal()"
@@ -170,53 +170,91 @@
                     </div>
                 </div>
 
+                {{-- Notifikasi Minat Pembeli Masuk (Real-Time) --}}
+                @if(isset($inquiries) && $inquiries->count())
+                    <div class="bento-card mrz-card p-5 space-y-3" style="border-color: var(--mint);">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full animate-ping" style="background: var(--mint);"></span>
+                                <span class="text-xs font-extrabold member-ink">Pembeli Tertarik ({{ $inquiries->count() }})</span>
+                            </div>
+                            <span class="text-[11px] member-subtext">Hubungi WA pembeli lalu buat Room Rekber</span>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            @foreach($inquiries as $inq)
+                                @php
+                                    $rawWa = preg_replace('/[^0-9]/', '', (string) ($inq->buyer_whatsapp ?: $inq->buyer->phone ?? ''));
+                                    if (str_starts_with($rawWa, '0')) {
+                                        $rawWa = '62' . substr($rawWa, 1);
+                                    }
+                                    $waMsg = rawurlencode("Halo {$inq->buyer->name}, saya penjual akun \"{$inq->listing->title}\" ({$inq->listing->code}) di MRZ Store. Apakah masih berminat lanjut transaksi via Rekber MRZ Store?");
+                                @endphp
+                                <div class="rounded-2xl mrz-soft p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="space-y-0.5 min-w-0">
+                                        <div class="text-xs font-bold member-ink">
+                                            {{ $inq->buyer->name }} <span class="font-mono-code member-subtext">({{ '@' . ($inq->buyer->username ?? 'buyer') }})</span>
+                                        </div>
+                                        <div class="text-[11px] member-subtext truncate">
+                                            Tertarik: <strong class="member-ink">{{ $inq->listing->title }}</strong> · Rp{{ number_format($inq->listing->price, 0, ',', '.') }}
+                                        </div>
+                                        <div class="font-mono-code text-[11px]" style="color: var(--mint);">
+                                            WA: {{ $inq->buyer_whatsapp ?: ($inq->buyer->phone ?? 'Belum dicantumkan') }} · {{ $inq->created_at->diffForHumans() }}
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                        @if($rawWa !== '')
+                                            <a href="https://wa.me/{{ $rawWa }}?text={{ $waMsg }}" target="_blank" rel="noopener"
+                                               class="px-3 py-1.5 rounded-full mrz-btn-mint text-[11px] font-bold">
+                                                Chat WA Pembeli ↗
+                                            </a>
+                                        @endif
+                                        <button type="button" onclick="openPrivateModal({{ json_encode($inq->listing->title . ' (' . $inq->listing->code . ')') }}, {{ (float) $inq->listing->price }})"
+                                                class="px-3 py-1.5 rounded-full mrz-btn-primary text-[11px] font-bold cursor-pointer">
+                                            + Buat Room Rekber
+                                        </button>
+                                        <form method="POST" action="{{ route('seller.inquiry.dismiss', $inq->id) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1.5 rounded-full mrz-card text-[11px] member-subtext cursor-pointer">
+                                                Selesai
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
                 {{-- Baris Tengah: Transaksi Rekber Aktif & Timer Cooling Period --}}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="bento-card mrz-card p-5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold member-ink">Rekber Aktif</span>
+                            <span class="text-xs font-bold member-ink">Rekber Penjualan Aktif</span>
                             <span class="rounded-full mrz-soft member-accent-text px-2.5 py-0.5 text-[11px] font-bold">{{ $activeEscrows->count() }}</span>
                         </div>
                         <div class="mt-4 space-y-2.5">
                             @forelse ($activeEscrows as $escrow)
                                 @php
-                                    $isSellerRow = $escrow->seller_id === $user->id;
                                     $statusInfo = match ($escrow->status) {
-                                        'pending_payment' => $isSellerRow
-                                            ? ['label' => 'Ada Pembeli · Menunggu Transfer', 'color' => 'var(--primary-text)']
-                                            : ['label' => 'Menunggu Transfer Anda', 'color' => 'var(--primary-text)'],
-                                        'awaiting_verification' => [
-                                            'label' => 'Sudah Ditransfer · Dicek Admin',
-                                            'color' => 'var(--gold)',
-                                        ],
-                                        'funds_held' => $isSellerRow
-                                            ? ['label' => 'Dana Terverifikasi · Kirim Data Akun', 'color' => '#6EE7B7']
-                                            : ['label' => 'Dana Ditahan · Menunggu Akun', 'color' => '#6EE7B7'],
-                                        'handover' => $isSellerRow
-                                            ? ['label' => 'Akun Terkirim · Menunggu Pembeli', 'color' => '#6EE7B7']
-                                            : ['label' => 'Cek Data Akun & Konfirmasi', 'color' => '#6EE7B7'],
-                                        'cooling_period' => [
-                                            'label' => 'Cooling Period 3 Hari',
-                                            'color' => 'var(--gold)',
-                                        ],
-                                        'disputed' => [
-                                            'label' => 'Dalam Sengketa · Mediasi Admin',
-                                            'color' => 'var(--danger)',
-                                        ],
-                                        default => [
-                                            'label' => strtoupper(str_replace('_', ' ', $escrow->status)),
-                                            'color' => '#CBD5E1',
-                                        ],
+                                        'pending_payment' => ['label' => 'Menunggu Pembeli Transfer', 'color' => 'var(--primary-text)'],
+                                        'awaiting_verification' => ['label' => 'Sudah Ditransfer · Dicek Admin', 'color' => 'var(--gold)'],
+                                        'funds_held' => ['label' => 'Dana Terverifikasi · Kirim Data Akun', 'color' => '#6EE7B7'],
+                                        'handover' => ['label' => 'Akun Terkirim · Menunggu Pembeli', 'color' => '#6EE7B7'],
+                                        'cooling_period' => ['label' => 'Cooling Period 3 Hari', 'color' => 'var(--gold)'],
+                                        'disputed' => ['label' => 'Dalam Sengketa · Mediasi Admin', 'color' => 'var(--danger)'],
+                                        default => ['label' => strtoupper(str_replace('_', ' ', $escrow->status)), 'color' => '#CBD5E1'],
                                     };
                                 @endphp
                                 <a href="{{ route('escrow.room', $escrow->trx_code) }}"
                                    class="flex items-center gap-3 rounded-2xl mrz-soft p-2.5 hover:opacity-90 transition">
                                     <div class="w-9 h-9 rounded-full mrz-btn-mint text-xs font-bold flex items-center justify-center shrink-0">
-                                        {{ $isSellerRow ? 'JL' : 'BL' }}
+                                        JL
                                     </div>
                                     <div class="min-w-0 flex-1">
                                         <p class="text-xs font-bold member-ink truncate">{{ $escrow->item_title }}</p>
-                                        <p class="text-[11px] member-subtext">{{ $isSellerRow ? 'Penjual' : 'Pembeli' }} • {{ $escrow->trx_code }}</p>
+                                        <p class="text-[11px] member-subtext">Penjualan • {{ $escrow->trx_code }}</p>
                                         <p class="text-[11px] font-semibold mt-0.5" style="color: {{ $statusInfo['color'] }};">{{ $statusInfo['label'] }}</p>
                                     </div>
                                 </a>
@@ -274,11 +312,11 @@
                     </div>
                 </div>
 
-                {{-- Baris Bawah: Statistik & Kartu Accent --}}
+                {{-- Baris Bawah: Statistik Seller & Kartu Saldo --}}
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                     <div class="bento-card mrz-card md:col-span-7 p-5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold member-ink">Statistik Akun</span>
+                            <span class="text-xs font-bold member-ink">Statistik Penjual</span>
                             <span class="text-[11px] member-subtext">Ringkasan</span>
                         </div>
                         <div class="grid grid-cols-3 gap-3 mt-4">
@@ -288,17 +326,17 @@
                             </div>
                             <div>
                                 <p class="text-2xl font-extrabold member-ink">{{ $escrows->where('status', 'completed')->count() }}</p>
-                                <p class="text-[11px] member-subtext">Rekber Sukses</p>
+                                <p class="text-[11px] member-subtext">Akun Terjual</p>
                             </div>
                             <div>
-                                <p class="text-2xl font-extrabold member-ink">{{ $topupOrders->count() }}</p>
-                                <p class="text-[11px] member-subtext">Order Top-Up</p>
+                                <p class="text-2xl font-extrabold member-ink">{{ isset($inquiries) ? $inquiries->count() : 0 }}</p>
+                                <p class="text-[11px] member-subtext">Minat Masuk</p>
                             </div>
                         </div>
                     </div>
 
                     <div class="md:col-span-5 rounded-[22px] mrz-soft p-5 flex flex-col justify-between">
-                        <p class="text-[11px] uppercase tracking-wider member-subtext font-semibold">Saldo MRZ</p>
+                        <p class="text-[11px] uppercase tracking-wider member-subtext font-semibold">Saldo Penjualan</p>
                         <p class="text-2xl font-extrabold member-ink mt-2">Rp{{ number_format($user->balance, 0, ',', '.') }}</p>
                         <button type="button" onclick="switchTab('profile')"
                                 class="mt-4 w-fit rounded-full mrz-btn-mint px-3.5 py-1.5 text-[11px] font-bold transition cursor-pointer">
@@ -308,7 +346,7 @@
                 </div>
             </div>
 
-            {{-- Kolom Kanan: Kalender & Notifikasi Transaksi --}}
+            {{-- Kolom Kanan: Kalender & Aktivitas Penjualan --}}
             <div class="xl:col-span-4 flex flex-col gap-4">
                 <div class="bento-card mrz-card p-5">
                     <div class="flex items-center justify-between mb-3">
@@ -359,19 +397,18 @@
 
                 <div class="bento-card mrz-card p-5 flex-1">
                     <div class="flex items-center justify-between mb-3">
-                        <span class="text-xs font-bold member-ink">Aktivitas Terbaru</span>
-                        <span class="text-[11px] member-subtext">Real-time</span>
+                        <span class="text-xs font-bold member-ink">Aktivitas Penjualan</span>
+                        <span class="text-[11px] member-subtext">Auto-Sync</span>
                     </div>
-                    <div class="space-y-3">
-                        @foreach ($topupOrders->take(3) as $order)
-                            <a href="{{ route('topup.invoice', $order->trx_code) }}" class="block rounded-2xl mrz-soft p-3 hover:opacity-90 transition">
-                                <p class="text-xs font-bold member-ink">{{ $order->product->name ?? 'Top-Up Game' }}</p>
-                                <p class="text-[11px] member-subtext mt-0.5">ID {{ $order->target_user_id }} • Rp{{ number_format($order->total_paid, 0, ',', '.') }}</p>
+                    <div class="space-y-2.5">
+                        @forelse ($escrows->take(4) as $esc)
+                            <a href="{{ route('escrow.room', $esc->trx_code) }}" class="block rounded-2xl mrz-soft p-3 hover:opacity-90 transition">
+                                <p class="text-xs font-bold member-ink truncate">{{ $esc->item_title }}</p>
+                                <p class="text-[11px] member-subtext mt-0.5">{{ $esc->trx_code }} • Rp{{ number_format($esc->amount, 0, ',', '.') }}</p>
                             </a>
-                        @endforeach
-                        @if ($topupOrders->isEmpty() && $escrows->isEmpty())
-                            <p class="text-xs member-subtext py-6 text-center">Belum ada aktivitas transaksi.</p>
-                        @endif
+                        @empty
+                            <p class="text-xs member-subtext py-6 text-center">Belum ada aktivitas penjualan.</p>
+                        @endforelse
                     </div>
                 </div>
             </div>
@@ -549,22 +586,32 @@
 
     const privateModal = document.getElementById('private-rekber-modal');
 
-    function openPrivateModal() {
+    function openPrivateModal(prefillTitle = '', prefillPrice = '') {
+        if (!privateModal) return;
+        if (prefillTitle) {
+            const titleInput = privateModal.querySelector('input[name="custom_title"], input[name="title"]');
+            if (titleInput) titleInput.value = prefillTitle;
+        }
+        if (prefillPrice) {
+            const priceInput = privateModal.querySelector('input[name="amount"], input[name="price"]');
+            if (priceInput) priceInput.value = Math.round(prefillPrice);
+        }
         privateModal.classList.remove('hidden');
         privateModal.classList.add('flex');
     }
 
     function closePrivateModal() {
+        if (!privateModal) return;
         privateModal.classList.add('hidden');
         privateModal.classList.remove('flex');
     }
 
-    privateModal.addEventListener('click', (e) => {
+    privateModal?.addEventListener('click', (e) => {
         if (e.target === privateModal) closePrivateModal();
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !privateModal.classList.contains('hidden')) {
+        if (e.key === 'Escape' && privateModal && !privateModal.classList.contains('hidden')) {
             closePrivateModal();
         }
     });
@@ -590,9 +637,61 @@
         `).join('');
     }
 
-    @if ($errors->hasAny(['game_id', 'title', 'price', 'login_method', 'notes']))
+    @if ($errors->hasAny(['game_id', 'title', 'custom_title', 'amount', 'price', 'login_method', 'notes']))
         openPrivateModal();
     @endif
+
+    // Auto-Reload Cepat (2.5 Detik) saat ada Pembeli Tertarik atau Update Rekber
+    (function () {
+        const sellerStampUrl = @json(route('seller.live_stamp'));
+        let sellerStamp = null;
+        let pendingReload = false;
+
+        function isSellerBusy() {
+            const el = document.activeElement;
+            if (el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return true;
+            if (privateModal && !privateModal.classList.contains('hidden')) return true;
+            return false;
+        }
+
+        function triggerSellerReload() {
+            if (isSellerBusy()) {
+                pendingReload = true;
+                return;
+            }
+            window.location.reload();
+        }
+
+        document.addEventListener('focusout', () => {
+            if (pendingReload) {
+                setTimeout(() => {
+                    if (!isSellerBusy()) triggerSellerReload();
+                }, 300);
+            }
+        });
+
+        async function checkSellerLive() {
+            try {
+                const res = await fetch(sellerStampUrl, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data.stamp) return;
+
+                if (sellerStamp === null) {
+                    sellerStamp = data.stamp;
+                } else if (data.stamp !== sellerStamp) {
+                    sellerStamp = data.stamp;
+                    triggerSellerReload();
+                }
+            } catch (_) {}
+        }
+
+        checkSellerLive();
+        setInterval(checkSellerLive, 2500);
+    })();
 </script>
 </body>
 </html>

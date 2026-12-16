@@ -54,6 +54,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [MemberController::class, 'index'])->name('member.dashboard');
     Route::post('/withdraw', [MemberController::class, 'requestWithdraw'])->name('member.withdraw');
 
+    // Notifikasi Minat Beli ke Penjual & Live-Stamp Seller
+    Route::post('/akun/{listing}/beritahu-penjual', [ListingController::class, 'notifySeller'])->name('listings.notify_seller');
+    Route::post('/seller/inquiry/{inquiry}/dismiss', [MemberController::class, 'dismissInquiry'])->name('seller.inquiry.dismiss');
+    Route::get('/seller/live-stamp', [MemberController::class, 'liveStamp'])->name('seller.live_stamp');
+
     // Jual Akun (C2C Listing)
     Route::get('/jual-akun', [MarketplaceController::class, 'create'])->name('listings.create');
     Route::post('/jual-akun', [MarketplaceController::class, 'store'])->name('listings.store');

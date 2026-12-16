@@ -56,7 +56,7 @@
         </button>
 @auth
           @php
-            $canAccessSellerDash = auth()->user()->listings()->exists()
+            $isSellerUser = auth()->user()->listings()->exists()
               || \App\Models\EscrowTransaction::where('seller_id', auth()->id())->exists()
               || (float) (auth()->user()->balance ?? 0) > 0;
           @endphp
@@ -67,14 +67,25 @@
               </span>
               <span>Admin Console</span>
             </a>
-          @elseif($canAccessSellerDash)
+          @elseif($isSellerUser)
             <a href="{{ route('member.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
               <span class="w-6 h-6 rounded-full mrz-btn-primary inline-flex items-center justify-center text-[11px] font-bold">
                 {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
               </span>
-              <span>Dashboard Seller</span>
+              <span>Dashboard</span>
             </a>
           @endif
+
+          <form method="POST" action="{{ route('logout') }}" class="inline">
+            @csrf
+            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold cursor-pointer" style="color: var(--danger);">
+              <span class="material-symbols-outlined text-[16px]">logout</span>
+              <span>Logout</span>
+            </button>
+          </form>
+        @else
+          <a href="{{ route('login') }}" class="px-3.5 py-1.5 rounded-md mrz-soft text-xs font-semibold">Masuk</a>
+          <a href="{{ route('register') }}" class="px-3.5 py-1.5 rounded-md mrz-btn-primary text-xs font-semibold">Daftar</a>
         @endauth
       </div>
     </div>

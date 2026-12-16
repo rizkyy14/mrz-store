@@ -82,4 +82,30 @@ class ListingController extends Controller
             ->route('listings.show', $listing->code)
             ->with('success', 'Listing akun berhasil diterbitkan ke etalase.');
     }
+    public function notifySeller(\App\Models\AccountListing $listing)
+    {
+        $user = auth()->user();
+
+        if ($listing->status !== 'available') {
+            return back()->with('error', 'Akun ini sudah terjual atau sedang dalam proses rekber.');
+        }
+
+        if ((int) $listing->seller_id === (int) $user->id) {
+            return back()->with('error', 'Ini adalah iklan akun milik Anda sendiri.');
+        }
+
+        \App\Models\ListingInquiry::updateOrCreate(
+            [
+                'listing_id' => $listing->id,
+                'buyer_id' => $user->id,
+                'status' => 'new',
+            ],
+            [
+                'seller_id' => $listing->seller_id,
+                'buyer_whatsapp' => $user->phone,
+            ]
+        );
+
+        return back()->with('success', 'Penjual telah diberitahu! Silakan tunggu penjual menghubungi WhatsApp Anda untuk pembuatan Room Rekber.');
+    }
 }

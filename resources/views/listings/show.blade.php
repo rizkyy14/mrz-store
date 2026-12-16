@@ -23,7 +23,9 @@
         'price' => (float) $i->price,
         'status' => $i->status,
         'detailUrl' => route('listings.show', $i->code),
+        'notifyUrl' => route('listings.notify_seller', $i->id)
         'checkoutUrl' => route('escrow.checkout', $i->id),
+        'status' => $i->status,
         'thumb' => $shots[0],
         'shotCount' => count($shots),
         'fallback' => mrzFallbackByGame($gameName),
@@ -118,12 +120,25 @@
               <div class="font-mono-code text-xl sm:text-2xl font-bold" style="color: var(--mint);">Rp {{ number_format($listing->price, 0, ',', '.') }}</div>
             </div>
             @if($listing->status === 'available')
-              <form method="POST" action="{{ route('escrow.checkout', $listing->id) }}" class="w-full sm:w-auto">
-                @csrf
-                <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-md mrz-btn-mint text-sm font-semibold cursor-pointer">Beli via Rekber</button>
-              </form>
+              @auth
+                @if((int) $listing->seller_id === (int) auth()->id())
+                  <span class="px-4 py-2.5 rounded-md mrz-soft text-xs font-semibold">Iklan Akun Anda</span>
+                @else
+                  <form method="POST" action="{{ route('listings.notify_seller', $listing->id) }}" class="w-full sm:w-auto">
+                    @csrf
+                    <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md mrz-btn-mint text-sm font-semibold cursor-pointer">
+                      <span class="material-symbols-outlined text-[18px]">notifications_active</span>
+                      <span>Beritahu Penjual</span>
+                    </button>
+                  </form>
+                @endif
+              @else
+                <a href="{{ route('login') }}" class="w-full sm:w-auto px-5 py-2.5 rounded-md mrz-btn-mint text-sm font-semibold text-center">
+                  Login untuk Beritahu Penjual
+                </a>
+              @endauth
             @elseif($listing->status === 'in_escrow')
-              <span class="px-4 py-2.5 rounded-md text-xs font-semibold" style="background: rgba(251,191,36,0.16); color: var(--gold); border: 1px solid var(--border);">
+              <span class="px-4 py-2.5 rounded-md text-xs font-semibold" style="background: rgba(251,191,36,0.16); color: var(--gold);">
                 Sedang Dalam Proses Rekber
               </span>
             @else
