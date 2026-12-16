@@ -19,9 +19,9 @@
         ];
         $statusKeys = array_keys($steps);
         $currentIndex = array_search($escrow->status, $statusKeys, true);
-        $inviteUrl = route('escrow.private.join', $escrow->invite_token);
-        $isBuyer = auth()->id() === $escrow->buyer_id;
-        $isSeller = auth()->id() === $escrow->seller_id;
+        $inviteUrl = $escrow->invite_token ? route('escrow.private.join', $escrow->invite_token) : null;
+        $isBuyer = (int) auth()->id() === (int) $escrow->buyer_id;
+        $isSeller = (int) auth()->id() === (int) $escrow->seller_id;
     @endphp
 
     <main class="mx-auto max-w-4xl space-y-5 px-4">
@@ -89,6 +89,36 @@
             @endif
         </section>
 
+        @if($isSeller && is_null($escrow->buyer_id) && $inviteUrl)
+            @php
+                $waShareText = rawurlencode("Halo, ini link Room Rekber MRZ Store untuk transaksi \"{$escrow->item_title}\" ({$escrow->trx_code}) sebesar Rp " . number_format($escrow->total_paid, 0, ',', '.') . ":\n{$inviteUrl}");
+            @endphp
+            <section class="rounded-lg mrz-card p-5 space-y-3" style="border-color: var(--mint);">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="font-headline text-base font-bold" style="color: var(--mint);">Tautan Undangan Pembeli (Private Rekber)</h2>
+                    <span class="text-[11px] mrz-muted">Menunggu pembeli masuk room</span>
+                </div>
+                <p class="text-xs mrz-muted">
+                    Salin tautan di bawah ini dan kirim ke WhatsApp pembeli. Begitu pembeli membuka link dan login, pembeli otomatis masuk ke room ini untuk mengunggah bukti transfer.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="inviteInput" type="text" readonly value="{{ $inviteUrl }}"
+                           class="flex-1 rounded-md mrz-input px-3.5 py-2 font-mono-code text-xs">
+                    <button type="button" onclick="copyInvite()"
+                            class="rounded-md mrz-btn-primary px-4 py-2 text-xs font-semibold cursor-pointer">
+                        Salin Link
+                    </button>
+                    <a href="https://wa.me/?text={{ $waShareText }}" target="_blank" rel="noopener"
+                       class="rounded-md mrz-btn-mint px-4 py-2 text-xs font-semibold text-center">
+                        Bagikan ke WA ↗
+                    </a>
+                </div>
+                <p id="copyNotice" class="hidden text-[11px] font-semibold" style="color: var(--mint);">
+                    Tautan undangan berhasil disalin!
+                </p>
+            </section>
+        @endif
+
         @if($escrow->status === 'pending_payment' && $isBuyer)
             <section class="grid gap-5 rounded-lg mrz-card p-6 md:grid-cols-2">
                 <div class="space-y-3 text-sm">
@@ -116,29 +146,6 @@
                     @csrf
                     <h2 class="font-headline text-lg font-bold">2. Unggah Bukti Transfer</h2>
                     <label class="block text-xs mrz-muted">Unggah struk transfer / screenshot e-wallet (JPG/PNG/WEBP, maks 4 MB)</label>
-                    <input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required
-                           class="w-full rounded-md mrz-input p-3 text-xs">
-                    <button type="submit" class="w-full rounded-md mrz-btn-mint py-2.5 text-xs font-semibold cursor-pointer">
-                        Kirim Bukti Transfer
-                    </button>
-                </form>
-            </section>
-        @endif
-
-        @if($escrow->status === 'pending_payment' && $isBuyer)
-            <section class="grid gap-5 rounded-lg mrz-card p-6 md:grid-cols-2">
-                <div class="space-y-2.5 text-sm">
-                    <h2 class="font-headline text-lg font-bold">Rekening Resmi MRZ Store</h2>
-                    <p class="text-xs mrz-muted">Transfer tepat sebesar <strong class="font-mono-code" style="color: var(--mint);">Rp {{ number_format($escrow->total_paid, 0, ',', '.') }}</strong> ke salah satu tujuan berikut:</p>
-                    <div class="space-y-1.5 rounded-md mrz-soft p-3.5 text-xs">
-                        <p><strong>BCA:</strong> <span class="font-mono-code">8290 1234 56</span> a.n. MRZ Store</p>
-                        <p><strong>Mandiri:</strong> <span class="font-mono-code">1060 0192 8374 6</span> a.n. MRZ Store</p>
-                        <p><strong>DANA / OVO / GoPay:</strong> <span class="font-mono-code">0812 6000 1410</span> a.n. MRZ Store</p>
-                    </div>
-                </div>
-                <form method="POST" action="{{ route('escrow.payment_proof', $escrow->trx_code) }}" enctype="multipart/form-data" class="space-y-3">
-                    @csrf
-                    <label class="block text-xs font-semibold">Unggah Bukti Transfer (JPG/PNG/WEBP, maks 4 MB)</label>
                     <input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required
                            class="w-full rounded-md mrz-input p-3 text-xs">
                     <button type="submit" class="w-full rounded-md mrz-btn-mint py-2.5 text-xs font-semibold cursor-pointer">
@@ -245,8 +252,9 @@
     <script>
         function copyInvite() {
             const input = document.getElementById('inviteInput');
+            if (!input) return;
             navigator.clipboard.writeText(input.value).then(() => {
-                document.getElementById('copyNotice').classList.remove('hidden');
+                document.getElementById('copyNotice')?.classList.remove('hidden');
             });
         }
 
