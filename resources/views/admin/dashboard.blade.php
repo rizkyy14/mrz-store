@@ -157,9 +157,11 @@
         </div>
 
         <nav aria-label="Menu Admin" class="hidden lg:flex flex-col gap-1.5">
-          <button type="button" data-admin-tab="overview" class="admin-nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-semibold text-left mrz-btn-primary">
-            <span class="material-symbols-outlined text-[18px]">dashboard</span>
-            <span>Ringkasan</span>
+          <button type="button" data-admin-tab="overview" class="flex items-center gap-2.5 text-left cursor-pointer">
+            <span>
+              <img src="{{ asset('images/logo.png') }}" alt="MRZ Store" class="mrz-logo h-8 w-auto object-contain">
+              <span class="block text-[11px] font-semibold pt-1" style="color: var(--mint);">Admin Console</span>
+            </span>
           </button>
           <button type="button" data-admin-tab="queue" class="admin-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-xs font-semibold text-left mrz-soft">
             <span class="flex items-center gap-2.5">
@@ -204,7 +206,7 @@
         </div>
       </div>
 
-      <div class="hidden lg:block p-4 border-t mrz-border">
+      <div class="hidden lg:block p-4 border-t mrz-border space-y-2.5">
         <div class="p-3 rounded-md mrz-soft flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="w-8 h-8 rounded-full mrz-btn-primary text-xs font-bold flex items-center justify-center shrink-0">
@@ -215,8 +217,17 @@
               <div class="text-[11px]" style="color: var(--mint);">Administrator</div>
             </div>
           </div>
-          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--mint);"></span>
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--mint);" title="Sesi Aktif"></span>
         </div>
+
+        <form method="POST" action="{{ route('logout') }}">
+          @csrf
+          <button type="submit"
+                  class="w-full py-2 px-3 rounded-md bg-rose-500/15 border border-rose-400/35 text-rose-200 hover:bg-rose-500/25 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">logout</span>
+            <span>Logout Admin</span>
+          </button>
+        </form>
       </div>
     </aside>
 

@@ -7,13 +7,44 @@
         'cooling_period',
         'disputed',
     ]);
-    $coolingEscrow = $escrows->firstWhere('status', 'cooling_period');
+
+    $coolingEscrows = $escrows->where('status', 'cooling_period')->values();
+    $coolingEscrow = $coolingEscrows->first();
     $remainingHours = $coolingEscrow && $coolingEscrow->cooling_ends_at
         ? max(0, round(now()->floatDiffInHours($coolingEscrow->cooling_ends_at, false), 1))
         : 0;
+
     $today = now();
-    $daysInMonth = $today->daysInMonth;
-    $startWeekday = $today->copy()->startOfMonth()->dayOfWeekIso;
+    $calParam = request('cal');
+    try {
+        $calDate = $calParam ? \Carbon\Carbon::createFromFormat('Y-m', $calParam)->startOfMonth() : $today->copy()->startOfMonth();
+    } catch (\Throwable $e) {
+        $calDate = $today->copy()->startOfMonth();
+    }
+    $daysInMonth = $calDate->daysInMonth;
+    $startWeekday = $calDate->copy()->startOfMonth()->dayOfWeekIso;
+    $prevCal = $calDate->copy()->subMonth()->format('Y-m');
+    $nextCal = $calDate->copy()->addMonth()->format('Y-m');
+
+    $soldEscrows = $escrows->filter(function ($e) use ($user) {
+        return $e->seller_id === $user->id && in_array($e->status, ['completed', 'cooling_period'], true);
+    });
+
+    $soldByDay = [];
+    foreach ($soldEscrows as $item) {
+        $soldAt = $item->completed_at ?? $item->updated_at ?? $item->created_at;
+        if ($soldAt && $soldAt->format('Y-m') === $calDate->format('Y-m')) {
+            $dayNum = (int) $soldAt->day;
+            $soldByDay[$dayNum][] = [
+                'code' => $item->trx_code,
+                'title' => $item->item_title,
+                'amount' => (float) ($item->seller_payout ?? $item->amount ?? 0),
+                'status' => $item->status,
+                'time' => $soldAt->format('d M Y H:i'),
+            ];
+        }
+    }
+
     $gameList = $games ?? \App\Models\Game::where('is_active', true)->orderBy('name')->get();
 @endphp
 <!DOCTYPE html>
@@ -63,8 +94,8 @@
     {{-- SIDEBAR IKON RAMPING --}}
     <aside class="w-full md:w-[68px] shrink-0 mrz-soft rounded-[22px] py-3 px-4 md:py-5 md:px-0 flex md:flex-col items-center justify-between gap-4">
         <a href="{{ route('home') }}" title="Beranda MRZ Store"
-           class="w-10 h-10 rounded-2xl mrz-btn-mint font-extrabold text-sm flex items-center justify-center transition">
-            M
+           class="flex items-center gap-2 shrink-0">
+            <img src="{{ asset('images/logo.png') }}" alt="MRZ Store" class="mrz-logo h-9 w-auto object-contain">
         </a>
 
         <nav class="flex md:flex-col items-center gap-2">
@@ -90,11 +121,12 @@
             </a>
         </nav>
 
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}" class="shrink-0">
             @csrf
-            <button type="submit" title="Keluar"
-                    class="w-10 h-10 rounded-full flex items-center justify-center member-subtext hover:bg-rose-500/20 hover:text-rose-200 transition cursor-pointer">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
+            <button type="submit" title="Logout Akun"
+                    class="px-3 py-2 md:px-2 md:py-2 rounded-xl flex items-center justify-center gap-1.5 text-[11px] font-bold bg-rose-500/15 text-rose-200 border border-rose-400/30 hover:bg-rose-500/25 transition cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
+                <span class="md:hidden">Logout</span>
             </button>
         </form>
     </aside>
@@ -196,21 +228,49 @@
 
                     <div class="bento-card mrz-card p-5 flex flex-col justify-between">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold member-ink">Cooling Period</span>
-                            <span class="text-[11px] member-subtext">Anti-hackback</span>
+                            <span class="text-xs font-bold member-ink">Hari Tenang (Cooling Period)</span>
+                            <span class="text-[11px] member-subtext">3 Hari / 72 Jam</span>
                         </div>
-                        <div class="my-3">
-                            <p class="text-4xl font-extrabold tracking-tight member-ink">
-                                {{ $coolingEscrow ? number_format($remainingHours, 1, ',', '.') . 'h' : '0,0h' }}
-                            </p>
-                            <p class="text-[11px] member-subtext mt-1">
-                                {{ $coolingEscrow ? 'Sisa masa aman untuk ' . $coolingEscrow->trx_code : 'Tidak ada akun dalam masa tunggu 3 hari' }}
-                            </p>
-                        </div>
-                        <div class="w-full h-2.5 rounded-full mrz-soft overflow-hidden">
-                            @php $pct = $coolingEscrow ? min(100, max(8, round(((72 - $remainingHours) / 72) * 100))) : 0; @endphp
-                            <div class="h-full rounded-full bg-emerald-400" style="width: {{ $pct }}%"></div>
-                        </div>
+                        @if ($coolingEscrows->isNotEmpty())
+                            @php
+                                $endsAt = $coolingEscrow->cooling_ends_at;
+                                $remMins = $endsAt ? max(0, (int) now()->diffInMinutes($endsAt, false)) : 0;
+                                $remDays = intdiv($remMins, 1440);
+                                $remHrs = intdiv($remMins % 1440, 60);
+                                $pct = min(100, max(8, round(((72 - $remainingHours) / 72) * 100)));
+                            @endphp
+                            <div class="my-3">
+                                <p class="text-3xl font-extrabold tracking-tight member-ink">
+                                    {{ $remDays }}h {{ $remHrs }}j
+                                    <span class="text-xs font-semibold member-subtext">({{ number_format($remainingHours, 1, ',', '.') }} jam)</span>
+                                </p>
+                                <p class="text-[11px] member-subtext mt-1">
+                                    Cair otomatis: <strong class="member-ink">{{ $endsAt ? $endsAt->format('d M Y, H:i') . ' WIB' : '-' }}</strong>
+                                </p>
+                            </div>
+                            <div class="space-y-1.5 mb-3">
+                                @foreach ($coolingEscrows as $ce)
+                                    @php
+                                        $ceHours = $ce->cooling_ends_at ? max(0, round(now()->floatDiffInHours($ce->cooling_ends_at, false), 1)) : 0;
+                                    @endphp
+                                    <a href="{{ route('escrow.room', $ce->trx_code) }}" class="flex items-center justify-between rounded-xl mrz-soft px-3 py-1.5 text-[11px] hover:opacity-90">
+                                        <span class="truncate font-semibold member-ink">{{ $ce->trx_code }} · {{ $ce->item_title }}</span>
+                                        <span class="shrink-0 font-mono-code font-bold member-accent-text ml-2">Sisa {{ number_format($ceHours, 1, ',', '.') }}j</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                            <div class="w-full h-2.5 rounded-full mrz-soft overflow-hidden">
+                                <div class="h-full rounded-full bg-emerald-400" style="width: {{ $pct }}%"></div>
+                            </div>
+                        @else
+                            <div class="my-3">
+                                <p class="text-3xl font-extrabold tracking-tight member-ink">0h 0j</p>
+                                <p class="text-[11px] member-subtext mt-1">Tidak ada penjualan dalam masa hari tenang 3 hari.</p>
+                            </div>
+                            <div class="w-full h-2.5 rounded-full mrz-soft overflow-hidden">
+                                <div class="h-full rounded-full bg-emerald-400" style="width: 0%"></div>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -252,8 +312,18 @@
             <div class="xl:col-span-4 flex flex-col gap-4">
                 <div class="bento-card mrz-card p-5">
                     <div class="flex items-center justify-between mb-3">
-                        <h3 class="font-editorial member-ink text-2xl">{{ $today->translatedFormat('F Y') }}</h3>
-                        <span class="text-[11px] member-subtext">{{ $today->format('d/m') }}</span>
+                        <div>
+                            <h3 class="font-editorial member-ink text-xl">{{ $calDate->translatedFormat('F Y') }}</h3>
+                            <p class="text-[10px] member-subtext">Titik hijau = tanggal akun laku terjual</p>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <a href="{{ route('member.dashboard', ['cal' => $prevCal]) }}" title="Bulan Sebelumnya"
+                               class="w-7 h-7 rounded-lg mrz-soft flex items-center justify-center text-xs font-bold member-ink hover:opacity-80">&lsaquo;</a>
+                            <a href="{{ route('member.dashboard') }}" title="Bulan Ini"
+                               class="px-2 h-7 rounded-lg mrz-soft flex items-center justify-center text-[10px] font-semibold member-subtext hover:opacity-80">Ini</a>
+                            <a href="{{ route('member.dashboard', ['cal' => $nextCal]) }}" title="Bulan Berikutnya"
+                               class="w-7 h-7 rounded-lg mrz-soft flex items-center justify-center text-xs font-bold member-ink hover:opacity-80">&rsaquo;</a>
+                        </div>
                     </div>
                     <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold member-subtext mb-1.5">
                         <span>S</span><span>S</span><span>R</span><span>K</span><span>J</span><span>S</span><span>M</span>
@@ -263,10 +333,27 @@
                             <span></span>
                         @endfor
                         @for ($d = 1; $d <= $daysInMonth; $d++)
-                            <span class="h-7 flex items-center justify-center rounded-full {{ $d === $today->day ? 'mrz-btn-mint font-bold' : 'member-subtext' }}">
-                                {{ $d }}
-                            </span>
+                            @php
+                                $isTodayCell = $calDate->isSameMonth($today) && $d === $today->day;
+                                $hasSold = isset($soldByDay[$d]);
+                            @endphp
+                            <button type="button"
+                                    onclick="showSoldOnDay({{ $d }})"
+                                    class="relative h-8 flex flex-col items-center justify-center rounded-full transition cursor-pointer {{ $isTodayCell ? 'mrz-btn-mint font-bold' : ($hasSold ? 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-bold' : 'member-subtext hover:bg-white/5') }}">
+                                <span>{{ $d }}</span>
+                                @if ($hasSold)
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $isTodayCell ? 'bg-slate-950' : 'bg-emerald-400' }} -mt-0.5"></span>
+                                @endif
+                            </button>
                         @endfor
+                    </div>
+
+                    <div id="sold-day-detail" class="mt-3 pt-3 border-t border-white/10 text-[11px] member-subtext">
+                        @if (count($soldByDay) > 0)
+                            Klik tanggal bertanda hijau untuk melihat akun yang laku pada tanggal tersebut ({{ collect($soldByDay)->flatten(1)->count() }} transaksi bulan ini).
+                        @else
+                            Belum ada akun laku pada bulan {{ $calDate->translatedFormat('F Y') }}.
+                        @endif
                     </div>
                 </div>
 
@@ -481,6 +568,27 @@
             closePrivateModal();
         }
     });
+
+    const soldByDayMap = @json($soldByDay);
+
+    function showSoldOnDay(day) {
+        const box = document.getElementById('sold-day-detail');
+        if (!box) return;
+        const items = soldByDayMap[day] || [];
+        if (!items.length) {
+            box.innerHTML = `<p class="text-[11px] member-subtext">Tidak ada penjualan akun pada tanggal ${day}.</p>`;
+            return;
+        }
+        box.innerHTML = items.map(item => `
+            <a href="/rekber/room/${item.code}" class="block rounded-xl mrz-soft p-2.5 mb-1.5 hover:opacity-90">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold member-ink truncate">${item.title}</span>
+                    <span class="font-mono-code font-bold member-accent-text shrink-0">Rp${Math.round(item.amount).toLocaleString('id-ID')}</span>
+                </div>
+                <p class="text-[10px] member-subtext mt-0.5">${item.code} • ${item.time} (${item.status === 'completed' ? 'Selesai' : 'Masa Tenang'})</p>
+            </a>
+        `).join('');
+    }
 
     @if ($errors->hasAny(['game_id', 'title', 'price', 'login_method', 'notes']))
         openPrivateModal();

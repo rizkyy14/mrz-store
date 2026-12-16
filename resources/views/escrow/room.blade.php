@@ -70,41 +70,60 @@
             @endforeach
         </section>
 
-        <section class="grid gap-5 {{ ($isSeller && !empty($escrow->invite_token)) ? 'md:grid-cols-2' : '' }}">
-            <div class="space-y-2.5 rounded-lg mrz-card p-5 text-sm">
-                <h2 class="font-headline text-base font-bold">Rincian Pembayaran</h2>
-                <div class="flex justify-between text-xs">
-                    <span class="mrz-muted">Harga Akun</span>
-                    <span class="font-mono-code">Rp {{ number_format($escrow->amount, 0, ',', '.') }}</span>
-                </div>
-                <div class="flex justify-between text-xs">
-                    <span class="mrz-muted">Biaya Admin Rekber</span>
-                    <span class="font-mono-code">Rp {{ number_format($escrow->admin_fee, 0, ',', '.') }}</span>
-                </div>
-                <div class="flex justify-between border-t mrz-border pt-2.5 text-sm font-bold">
-                    <span>Total Transfer</span>
-                    <span class="font-mono-code" style="color: var(--mint);">Rp {{ number_format($escrow->total_paid, 0, ',', '.') }}</span>
-                </div>
-                @if($escrow->custom_notes)
-                    <p class="rounded-md mrz-soft p-3 text-xs mrz-muted">{{ $escrow->custom_notes }}</p>
-                @endif
+        <section class="rounded-lg mrz-card p-5 text-sm space-y-2.5">
+            <h2 class="font-headline text-base font-bold">Rincian Pembayaran</h2>
+            <div class="flex justify-between text-xs">
+                <span class="mrz-muted">Harga Akun</span>
+                <span class="font-mono-code">Rp {{ number_format($escrow->amount, 0, ',', '.') }}</span>
             </div>
-
-            @if($isSeller && !empty($escrow->invite_token))
-                <div class="space-y-3 rounded-lg mrz-card p-5">
-                    <h2 class="font-headline text-base font-bold">Tautan Private Rekber</h2>
-                    <p class="text-xs mrz-muted">Bagikan tautan ini ke pembeli agar masuk ke ruang transaksi yang sama.</p>
-                    <div class="flex gap-2">
-                        <input id="inviteInput" type="text" readonly value="{{ $inviteUrl }}"
-                               class="w-full rounded-md mrz-input px-3 py-2 font-mono-code text-xs">
-                        <button type="button" onclick="copyInvite()" class="shrink-0 rounded-md mrz-btn-primary px-3.5 py-2 text-xs font-semibold cursor-pointer">
-                            Salin
-                        </button>
-                    </div>
-                    <p id="copyNotice" class="hidden text-xs font-semibold" style="color: var(--mint);">Tautan berhasil disalin.</p>
-                </div>
+            <div class="flex justify-between text-xs">
+                <span class="mrz-muted">Biaya Admin Rekber</span>
+                <span class="font-mono-code">Rp {{ number_format($escrow->admin_fee, 0, ',', '.') }}</span>
+            </div>
+            <div class="flex justify-between border-t mrz-border pt-2.5 text-sm font-bold">
+                <span>Total Pembayaran</span>
+                <span class="font-mono-code" style="color: var(--mint);">Rp {{ number_format($escrow->total_paid, 0, ',', '.') }}</span>
+            </div>
+            @if($escrow->custom_notes)
+                <p class="rounded-md mrz-soft p-3 text-xs mrz-muted">{{ $escrow->custom_notes }}</p>
             @endif
         </section>
+
+        @if($escrow->status === 'pending_payment' && $isBuyer)
+            <section class="grid gap-5 rounded-lg mrz-card p-6 md:grid-cols-2">
+                <div class="space-y-3 text-sm">
+                    <h2 class="font-headline text-lg font-bold">1. Transfer Bank / e-Wallet</h2>
+                    <p class="text-xs mrz-muted">Transfer tepat sebesar <strong class="font-mono-code" style="color: var(--mint);">Rp {{ number_format($escrow->total_paid, 0, ',', '.') }}</strong> ke rekening resmi MRZ Store:</p>
+                    <div class="space-y-1.5 rounded-md mrz-soft p-3.5 text-xs">
+                        <p><strong>BCA:</strong> <span class="font-mono-code">8290 1234 56</span> a.n. MRZ Store</p>
+                        <p><strong>Mandiri:</strong> <span class="font-mono-code">1060 0192 8374 6</span> a.n. MRZ Store</p>
+                        <p><strong>DANA / OVO / GoPay:</strong> <span class="font-mono-code">0812 6000 1410</span> a.n. MRZ Store</p>
+                    </div>
+
+                    @if((float) auth()->user()->balance >= (float) $escrow->total_paid)
+                        <form method="POST" action="{{ route('escrow.pay', $escrow->trx_code) }}" class="pt-2 border-t mrz-border space-y-2">
+                            @csrf
+                            <input type="hidden" name="payment_method" value="MRZ_BALANCE">
+                            <p class="text-[11px] mrz-muted">Saldo MRZ Anda: <strong class="font-mono-code" style="color: var(--mint);">Rp {{ number_format(auth()->user()->balance, 0, ',', '.') }}</strong></p>
+                            <button type="submit" class="w-full rounded-md mrz-btn-primary py-2.5 text-xs font-semibold cursor-pointer">
+                                Bayar Instan dengan Saldo MRZ
+                            </button>
+                        </form>
+                    @endif
+                </div>
+
+                <form method="POST" action="{{ route('escrow.payment_proof', $escrow->trx_code) }}" enctype="multipart/form-data" class="space-y-3">
+                    @csrf
+                    <h2 class="font-headline text-lg font-bold">2. Unggah Bukti Transfer</h2>
+                    <label class="block text-xs mrz-muted">Unggah struk transfer / screenshot e-wallet (JPG/PNG/WEBP, maks 4 MB)</label>
+                    <input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required
+                           class="w-full rounded-md mrz-input p-3 text-xs">
+                    <button type="submit" class="w-full rounded-md mrz-btn-mint py-2.5 text-xs font-semibold cursor-pointer">
+                        Kirim Bukti Transfer
+                    </button>
+                </form>
+            </section>
+        @endif
 
         @if($escrow->status === 'pending_payment' && $isBuyer)
             <section class="grid gap-5 rounded-lg mrz-card p-6 md:grid-cols-2">
@@ -154,6 +173,24 @@
             <section class="space-y-2 rounded-lg mrz-card p-5">
                 <h2 class="text-xs font-semibold uppercase tracking-wide" style="color: var(--mint);">Data Akun Diserahkan</h2>
                 <pre class="whitespace-pre-wrap rounded-md mrz-soft p-3 font-mono-code text-xs">{{ $escrow->credentials_data }}</pre>
+            </section>
+        @endif
+
+        @if($escrow->status === 'cooling_period' && $isSeller)
+            <section class="rounded-lg mrz-card p-5 space-y-2">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-headline text-base font-bold">Masa Hari Tenang (Cooling Period 3 Hari)</h2>
+                    <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style="background: var(--gold-soft, rgba(251,191,36,0.15)); color: var(--gold);">Menunggu Selesai</span>
+                </div>
+                <p class="text-xs mrz-muted">
+                    Pembeli sudah menerima data akun. Dana sebesar <strong class="font-mono-code" style="color: var(--mint);">Rp {{ number_format($escrow->amount, 0, ',', '.') }}</strong> otomatis masuk ke saldo Anda pada
+                    <strong>{{ $escrow->cooling_ends_at ? $escrow->cooling_ends_at->format('d M Y, H:i') . ' WIB' : '3 hari setelah konfirmasi' }}</strong> jika tidak ada sengketa.
+                </p>
+                @if($escrow->cooling_ends_at)
+                    <p class="font-mono-code text-xs font-bold" style="color: var(--gold);" id="coolingTimer" data-ends="{{ $escrow->cooling_ends_at->toIso8601String() }}">
+                        Menghitung sisa waktu hari tenang...
+                    </p>
+                @endif
             </section>
         @endif
 

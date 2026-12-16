@@ -54,12 +54,18 @@
           <span data-theme-icon class="material-symbols-outlined text-[16px]">light_mode</span>
           <span data-theme-label class="hidden sm:inline">Terang</span>
         </button>
-        @auth
+@auth
           <a href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('member.dashboard') }}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md mrz-soft text-xs font-semibold">
             <span class="font-mono-code tabular-nums">Rp {{ number_format(auth()->user()->balance ?? 0, 0, ',', '.') }}</span>
             <span class="mrz-muted">|</span>
             <span class="mrz-muted">{{ auth()->user()->username ?? auth()->user()->name }}</span>
           </a>
+          <form method="POST" action="{{ route('logout') }}" class="inline">
+            @csrf
+            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-rose-500/15 border border-rose-400/35 text-rose-200 hover:bg-rose-500/25 text-xs font-semibold transition cursor-pointer">
+              Logout
+            </button>
+          </form>
         @else
           <a href="{{ route('login') }}" class="px-4 py-2 rounded-md mrz-btn-primary text-xs font-semibold">Masuk</a>
         @endauth
@@ -98,9 +104,9 @@
         </div>
 
         <div class="lg:col-span-5 mrz-soft rounded-lg p-5 space-y-4">
-          <div class="grid grid-cols-2 p-1 rounded-md mrz-card gap-1 text-xs font-semibold">
-            <button type="button" id="tab-quick-topup" class="py-2 rounded-sm mrz-btn-primary">Top-Up Cepat</button>
-            <button type="button" id="tab-private-rekber" class="py-2 rounded-sm mrz-muted">Private Rekber</button>
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-sm font-bold">Top-Up Cepat</span>
+            <span class="text-[11px] font-semibold" style="color: var(--mint);">Proses Instan</span>
           </div>
 
           <form id="panel-quick-topup" method="POST" action="{{ route('topup.store') }}" class="space-y-3">
@@ -125,14 +131,6 @@
               <option value="ShopeePay">e-Wallet — ShopeePay</option>
             </select>
             <button type="submit" id="quick-checkout-label" class="w-full py-2.5 rounded-md mrz-btn-primary text-sm font-semibold">Lanjut Checkout</button>
-          </form>
-
-          <form id="panel-private-rekber" method="POST" action="{{ route('escrow.private.store') }}" hidden class="space-y-3">
-            @csrf
-            <input type="text" name="custom_title" required placeholder="Judul Akun / Item" class="w-full px-3 py-2.5 rounded-md mrz-input text-sm">
-            <input type="number" name="amount" min="10000" required placeholder="Harga Kesepakatan (Rp)" class="w-full px-3 py-2.5 rounded-md mrz-input font-mono-code text-sm">
-            <input type="text" name="custom_notes" placeholder="Catatan bind & spesifikasi" class="w-full px-3 py-2.5 rounded-md mrz-input text-sm">
-            <button type="submit" class="w-full py-2.5 rounded-md mrz-btn-mint text-sm font-semibold">Buat Room &amp; Link Undangan</button>
           </form>
         </div>
       </section>
@@ -219,10 +217,12 @@
   <script>
     (function () {
       const productsByGame = @json($gameProductsMap);
-      const tTopup = document.getElementById('tab-quick-topup');
-      const tRekber = document.getElementById('tab-private-rekber');
-      const pTopup = document.getElementById('panel-quick-topup');
-      const pRekber = document.getElementById('panel-private-rekber');
+
+      const gameSelect = document.getElementById('quick-game-select');
+      const packGrid = document.getElementById('quick-pack-grid');
+      const productInput = document.getElementById('selected-product-id');
+      const cta = document.getElementById('quick-checkout-label');
+      const rp = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
       function setTab(isTopup) {
         tTopup.classList.toggle('mrz-btn-primary', isTopup);

@@ -141,19 +141,24 @@ class EscrowController extends Controller
             return back()->with('error', 'Pembayaran tidak valid untuk status transaksi ini.');
         }
 
-        if ($request->input('payment_method') === 'MRZ_BALANCE') {
-            if ($user->balance < $escrow->total_paid) {
-                return back()->with('error', 'Saldo MRZ Anda tidak mencukupi.');
-            }
-            $user->decrement('balance', $escrow->total_paid);
+        if ($request->input('payment_method') !== 'MRZ_BALANCE') {
+            return back()->with('error', 'Untuk transfer bank atau e-wallet, silakan unggah bukti pembayaran agar diverifikasi Admin.');
         }
 
-        $escrow->update([
-            'paid_at' => now(),
-            'status' => 'funds_held',
-        ]);
+        if ((float) $user->balance < (float) $escrow->total_paid) {
+            return back()->with('error', 'Saldo MRZ Anda tidak mencukupi. Silakan bayar via transfer bank / e-wallet.');
+        }
 
-        return back()->with('success', 'Dana berhasil ditahan sistem (Funds Held). Menunggu penjual menyerahkan data akun.');
+        DB::transaction(function () use ($user, $escrow) {
+            $user->decrement('balance', $escrow->total_paid);
+
+            $escrow->update([
+                'paid_at' => now(),
+                'status' => 'funds_held',
+            ]);
+        });
+
+        return back()->with('success', 'Pembayaran via Saldo MRZ berhasil! Dana ditahan sistem (Funds Held), menunggu penjual menyerahkan data akun.');
     }
 
     public function handover(Request $request, string $trx_code)
